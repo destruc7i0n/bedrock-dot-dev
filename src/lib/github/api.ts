@@ -12,13 +12,14 @@ export async function listReleases(
   repo: string,
 ): Promise<GithubReleasePartial[]> {
   let releases: GithubReleasePartial[] = [];
+  const perPage = 100;
   let page = 1;
 
   while (true) {
     // https://api.github.com/repos/bedrock-dot-dev/docs/releases?page=1
     try {
       const res = await fetch(
-        `${GITHUB_API_URL}/repos/${repo}/releases?page=${page}&per_page=100`,
+        `${GITHUB_API_URL}/repos/${repo}/releases?page=${page}&per_page=${perPage}`,
       );
 
       if (!res.ok) {
@@ -30,8 +31,8 @@ export async function listReleases(
       }
 
       const json = await res.json();
-      if (json.length === 0) break;
       releases = [...releases, ...(json as GithubReleasePartial[])];
+      if (json.length < perPage) break;
       page++;
     } catch (error) {
       console.error(
