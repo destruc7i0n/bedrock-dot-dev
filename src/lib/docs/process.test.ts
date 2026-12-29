@@ -53,7 +53,7 @@ test("nested cells keep headings and code without contributing component IDs", (
     "minecraft:attack",
   ]);
   const page = parseDocument(html);
-  expect(DomUtils.getElementById("block", page)?.name).toBe("a");
+  expect(DomUtils.getElementById("block", page)?.name).toBe("h4");
   expect(
     DomUtils.getElementsByTagName("pre", page).map((el) =>
       DomUtils.textContent(el),
@@ -79,8 +79,8 @@ for (const format of ["display", "markdown"] as const) {
       "query.is_alive",
       parseDocument(html),
     );
-    expect(query?.name).toBe(format === "display" ? "a" : "p");
-    expect(query?.parent?.parent).toMatchObject({ name: "td" });
+    expect(query?.name).toBe("h4");
+    expect(query?.parent).toMatchObject({ name: "td" });
     expect(html).not.toContain("<p><table");
   });
 
@@ -136,7 +136,7 @@ test("Entities 1.13 keeps components from later tables under repeated headings",
   expect(ids).toContain("minecraft:addrider");
   expect(ids).toContain("minecraft:angry");
   const page = parseDocument(html);
-  expect(DomUtils.getElementById("minecraft:angry", page)?.name).toBe("a");
+  expect(DomUtils.getElementById("minecraft:angry", page)?.name).toBe("h2");
 });
 
 test("navigation links inside a paragraph leave the following break with its text", () => {
@@ -166,7 +166,7 @@ test("a component without a detail heading links to its summary row", async () =
     expect(row?.name).toBe("tr");
     expect(DomUtils.textContent(row!).trim().startsWith(id)).toBe(true);
   }
-  expect(DomUtils.getElementById("minecraft:ageable", page)?.name).toBe("a");
+  expect(DomUtils.getElementById("minecraft:ageable", page)?.name).toBe("h2");
 });
 
 test("index entries target the named section, not an earlier reference or a nested row", () => {
@@ -192,7 +192,7 @@ test("index entries target the named section, not an earlier reference or a nest
   );
   expect(rows.map((row) => row.attribs.id)).toEqual(["spawn"]);
   expect(DomUtils.textContent(rows[0])).toContain("Definition");
-  expect(DomUtils.getElementById("other", page)?.name).toBe("a");
+  expect(DomUtils.getElementById("other", page)?.name).toBe("h3");
 });
 
 test("an empty row cannot capture a stray cell from the next table", () => {
