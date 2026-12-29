@@ -88,7 +88,7 @@ export class Tables {
     const { start, index, section, ids } = this.table;
     this.table = undefined;
     if (index && this.doc.links.length) {
-      this.doc.blocks.push({ kind: "remove", start, end });
+      this.doc.edits.push({ kind: "remove", start, end });
       this.indexGroups = groupLinks(this.doc.links);
     }
     if (ids.length) this.doc.tables.push({ section, ids });
@@ -134,7 +134,7 @@ export class Tables {
     table.cell = undefined;
     const name = cell.text.trim();
     if (querySections.has(section) && name.startsWith("query.")) {
-      this.doc.blocks.push({ kind: "query", start: cell.start, end, name });
+      this.doc.edits.push({ kind: "query", start: cell.start, end, name });
       return;
     }
     const component = isEntitySection(section) && name.startsWith("minecraft:");
@@ -151,7 +151,7 @@ export class Tables {
   addMissingAnchors(existingIds: Set<string>) {
     for (const [id, offset] of this.rowTargets) {
       if (!existingIds.has(id))
-        this.doc.blocks.push({
+        this.doc.edits.push({
           kind: "rowAnchor",
           id,
           start: offset,

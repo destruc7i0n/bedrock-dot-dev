@@ -9,36 +9,20 @@
     @apply underline;
   }
 
-  .anchored-heading {
-    position: relative;
-
-    &:hover {
-      .hash-link {
-        visibility: visible;
-      }
-    }
-
-    > a.anchor[id] {
-      margin-top: -4rem;
-      padding-top: 4rem;
-      display: block;
-      position: absolute;
-      visibility: hidden;
-    }
-
-    .hash-link {
-      visibility: hidden;
-      margin-left: 0.25rem;
-      user-select: none;
-
-      @apply text-blue-600;
-      @apply no-underline;
-      @apply outline-hidden;
-    }
+  :is(h1, h2, h3, h4, h5, h6, tr)[id] {
+    scroll-margin-top: 4rem;
   }
 
-  tr[id] {
-    scroll-margin-top: 4rem;
+  .hash-link {
+    visibility: hidden;
+    margin-left: 0.25rem;
+    user-select: none;
+
+    @apply text-blue-600 no-underline;
+  }
+
+  :hover > .hash-link {
+    visibility: visible;
   }
 
   table {

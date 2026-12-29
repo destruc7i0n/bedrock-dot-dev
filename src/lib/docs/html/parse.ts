@@ -6,13 +6,14 @@ import type { IndexLink, SectionTable } from "./sidebar";
 import { Tables } from "./tables";
 
 type Range = { start: number; end: number };
-export type Block = Range &
+// A source range to replace. Headings and prose can contain further edits.
+export type Edit = Range &
   (
-    | { kind: "heading"; level: number; id: string; content: string }
+    | { kind: "heading"; level: number; id: string; content: Range }
     | { kind: "code"; source: string; language?: CodeLanguage }
     | { kind: "query"; name: string }
     | { kind: "rowAnchor"; id: string }
-    | { kind: "remove" | "prose" | "fence" }
+    | { kind: "remove" | "prose" }
   );
 
 export interface ParsedDoc {
@@ -20,8 +21,7 @@ export interface ParsedDoc {
   headings: Heading[];
   links: IndexLink[];
   tables: SectionTable[];
-  blocks: Block[];
-  omissions: Range[];
+  edits: Edit[];
 }
 
 const presentation = new Set([
@@ -54,10 +54,9 @@ export function parseDocument(
     headings: [],
     links: [],
     tables: [],
-    blocks: [],
-    omissions: [],
+    edits: [],
   };
-  const { blocks } = doc;
+  const { edits } = doc;
   let heading:
     | {
         start: number;
@@ -77,38 +76,32 @@ export function parseDocument(
   let hasText = false;
 
   function endProse(end: number) {
-    if (proseStart !== undefined && hasText && end > proseStart) {
-      const text = source.slice(proseStart, end);
-      const fenced =
-        ["Schemas", "Texture Sets", "Fogs"].includes(file) &&
-        text.includes("```");
-      blocks.push({ kind: fenced ? "fence" : "prose", start: proseStart, end });
-    }
+    if (proseStart !== undefined && hasText && end > proseStart)
+      edits.push({ kind: "prose", start: proseStart, end });
     proseStart = undefined;
     hasText = false;
   }
 
   function closeHeading(start: number, end: number) {
     if (!heading) return;
-    const { level, id, inner, innerEnd } = heading;
+    const { level, id, inner, innerEnd = start } = heading;
     const title = heading.text.trim();
     if (title) doc.headings.push({ level, title });
-    const content = source.slice(inner, innerEnd ?? start);
     // Empty headings between an introduction and its example are not section breaks.
-    if (!title && !content.trim()) {
-      doc.omissions.push({ start: heading.start, end });
+    if (!title && !source.slice(inner, innerEnd).trim()) {
+      edits.push({ kind: "remove", start: heading.start, end });
       heading = undefined;
       return;
     }
     if (!tables.inside) endProse(heading.start);
-    if (id && !markdown)
-      blocks.push({
+    if (id)
+      edits.push({
         kind: "heading",
         start: heading.start,
         end,
         level,
         id,
-        content,
+        content: { start: inner, end: innerEnd },
       });
     tables.heading(level, id || title);
     if (!tables.inside) proseStart = end;
@@ -123,7 +116,7 @@ export function parseDocument(
     if (text.trim() === "Back to top") {
       if (source.startsWith("<br>", end)) end += 4;
       else if (source.startsWith("<br/>", end)) end += 5;
-      doc.omissions.push({ start, end });
+      edits.push({ kind: "remove", start, end });
     }
   }
 
@@ -165,7 +158,7 @@ export function parseDocument(
         attrs.rel === "stylesheet" &&
         attrs.href?.includes("prism.css")
       ) {
-        blocks.push({
+        edits.push({
           kind: "remove",
           start,
           end: source.startsWith("</link>", end) ? end + 7 : end,
@@ -190,7 +183,7 @@ export function parseDocument(
       else if (tag === "a") closeLink(end);
       else if (tag === "th" || tag === "td") tables.closeCell(start);
       else if (tag === "pre" && pre) {
-        blocks.push({
+        edits.push({
           kind: "code",
           start: pre.start,
           end,
@@ -200,7 +193,7 @@ export function parseDocument(
         pre = undefined;
         if (!tables.inside) proseStart = end;
       } else if (tag === "textarea" && code) {
-        blocks.push({
+        edits.push({
           kind: "code",
           start: code.start,
           end,
@@ -216,7 +209,8 @@ export function parseDocument(
     onattribute: markdown
       ? (name) => {
           if (presentation.has(name))
-            doc.omissions.push({
+            edits.push({
+              kind: "remove",
               start: parser.startIndex - 1,
               end: parser.endIndex,
             });
@@ -225,7 +219,6 @@ export function parseDocument(
   });
   parser.end(source);
   endProse(source.length);
-  if (markdown) doc.omissions.sort((a, b) => a.start - b.start);
-  else tables.addMissingAnchors(existingIds);
+  if (!markdown) tables.addMissingAnchors(existingIds);
   return doc;
 }

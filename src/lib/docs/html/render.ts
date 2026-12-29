@@ -1,19 +1,11 @@
 import { getVersionParts } from "../../versions/helpers";
 import type { DocIdentity } from "../types";
 import { highlightCode } from "./highlight";
-import type { Block, ParsedDoc } from "./parse";
+import type { Edit, ParsedDoc } from "./parse";
 
 export type Format = "display" | "markdown";
 
-function anchoredHeading(level: number, id: string, content: string) {
-  return [
-    `<h${level} class="anchored-heading">`,
-    `<a aria-hidden="true" tabindex="-1" class="anchor" id="${Bun.escapeHTML(id)}"></a>`,
-    content.trim(),
-    `<a href="#${encodeURIComponent(id)}" tabindex="-1" class="hash-link" aria-label="Anchor" aria-hidden="true" data-astro-reload>#</a>`,
-    `</h${level}>`,
-  ].join("");
-}
+const fencedDocs = new Set(["Schemas", "Texture Sets", "Fogs"]);
 
 function highlightFence(text: string) {
   const first = text.indexOf("```"),
@@ -74,60 +66,61 @@ export function renderDocument(
   doc: DocIdentity,
   format: Format,
 ) {
-  const { source, blocks, omissions } = parsed;
+  const { source } = parsed;
+  const markdown = format === "markdown";
   const wrap = getVersionParts(doc.minor)[1] >= 16;
   const language =
     doc.file === "Scripting" || doc.file === "UI" ? "javascript" : "json";
-  let omission = 0;
-  function copy(start: number, end: number) {
-    let text = "";
-    while (omission < omissions.length && omissions[omission].start < end) {
-      const range = omissions[omission++];
-      if (range.start < start) continue;
-      text += source.slice(start, range.start);
-      start = range.end;
+  // Containing edits come before the edits inside them.
+  const edits = parsed.edits.toSorted(
+    (a, b) => a.start - b.start || b.end - a.end,
+  );
+  // Nested calls share this cursor and consume edits in source order.
+  let next = 0;
+
+  function render(start: number, end: number) {
+    let html = "";
+    while (next < edits.length && edits[next].start < end) {
+      const edit = edits[next++];
+      // Already covered by an earlier replacement.
+      if (edit.start < start) continue;
+      html += source.slice(start, edit.start) + replace(edit);
+      start = edit.end;
     }
-    return text + source.slice(start, end);
+    return html + source.slice(start, end);
   }
 
-  function render(block: Block) {
-    switch (block.kind) {
+  function heading(level: number, id: string, content: string) {
+    const link = markdown
+      ? ""
+      : `<a href="#${encodeURIComponent(id)}" class="hash-link" tabindex="-1" aria-hidden="true" data-astro-reload>#</a>`;
+    return `<h${level} id="${Bun.escapeHTML(id)}">${content.trim()}${link}</h${level}>`;
+  }
+
+  function replace(edit: Edit) {
+    switch (edit.kind) {
       case "remove":
         return "";
       case "rowAnchor":
-        return ` id="${Bun.escapeHTML(block.id)}"`;
-      case "heading":
-        return anchoredHeading(block.level, block.id, block.content);
-      case "query": {
-        const name = Bun.escapeHTML(block.name);
-        return format === "markdown"
-          ? `<h4><p id="${name}">${name}</p></h4>`
-          : anchoredHeading(4, block.name, name);
+        return ` id="${Bun.escapeHTML(edit.id)}"`;
+      case "heading": {
+        const { start, end } = edit.content;
+        return heading(edit.level, edit.id, render(start, end));
       }
+      case "query":
+        return heading(4, edit.name, Bun.escapeHTML(edit.name));
       case "code":
-        return format === "markdown"
-          ? "\n\n```json\n" + block.source.trim() + "\n```\n\n"
-          : highlightCode(block.source, block.language ?? language);
+        return markdown
+          ? "\n\n```json\n" + edit.source.trim() + "\n```\n\n"
+          : highlightCode(edit.source, edit.language ?? language);
       case "prose": {
-        const text = copy(block.start, block.end);
+        const text = render(edit.start, edit.end);
+        if (fencedDocs.has(doc.file) && text.includes("```"))
+          return markdown ? text : highlightFence(text);
         return wrap ? paragraph(text, doc.file) : text;
-      }
-      case "fence": {
-        const text = copy(block.start, block.end);
-        return format === "markdown" ? text : highlightFence(text);
       }
     }
   }
-  // The generator's index can contain other elements. Removing the index
-  // takes precedence over edits inside it.
-  const edits = blocks.toSorted((a, b) => a.start - b.start || b.end - a.end);
-  const output: string[] = [];
-  let cursor = 0;
-  for (const block of edits) {
-    if (block.start < cursor) continue;
-    output.push(copy(cursor, block.start), render(block));
-    cursor = block.end;
-  }
-  output.push(copy(cursor, source.length));
-  return output.join("");
+
+  return render(0, source.length);
 }

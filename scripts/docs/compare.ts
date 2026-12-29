@@ -20,7 +20,13 @@ function inspect(html: string) {
   new Parser({
     onopentag(name, attrs) {
       if (attrs.id) targets.add(attrs.id);
-      if (name === "a" && attrs.class === "anchor") anchors.push(attrs.id);
+      if (
+        attrs.id &&
+        ((name === "a" && attrs.class === "anchor") ||
+          ["h1", "h2", "h3", "h4", "h5", "h6"].includes(name))
+      ) {
+        anchors.push(attrs.id);
+      }
       if (name === "pre") code = "";
       if (name === "textarea") textareas++;
     },
