@@ -5,8 +5,7 @@ import ModeSelect from "@components/theme/mode-select.astro";
 import { MOBILE_BREAKPOINT } from "@lib/constants/breakpoints";
 import type { SidebarStructure } from "@lib/docs/types";
 import { Locale, t } from "@lib/i18n";
-import type { TagsResponse } from "@lib/types";
-import { getCompressedVersions } from "@lib/versions/list";
+import type { Tag } from "@lib/types";
 
 import SidebarContent from "./sidebar-content.astro";
 import Selectors from "./sidebar-selectors";
@@ -16,13 +15,10 @@ interface Props {
   file: string;
   major: string;
   minor: string;
-  tags: TagsResponse;
+  tag: Tag | null;
 }
 
-const { sidebar, file, major, minor, tags } = Astro.props;
-
-// use precompressed versions to reduce the initial payload
-const compressedVersions = await getCompressedVersions(Locale.English);
+const { sidebar, file, major, minor, tag } = Astro.props;
 
 const searchTitle = t("component.search.title");
 
@@ -156,8 +152,7 @@ const sidebarScript = `try {
         major={major}
         minor={minor}
         file={file}
-        compressedVersions={compressedVersions}
-        tags={tags}
+        tag={tag}
       />
       <div class="mt-4 hidden lg:block">
         <label class="sr-only mb-1 block text-sm font-bold" for="filter">

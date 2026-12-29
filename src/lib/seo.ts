@@ -1,4 +1,4 @@
-import type { Heading } from "@lib/html/scrape/headings";
+import type { Heading } from "@lib/docs/types";
 
 import { LIVE_URL } from "./constants/env";
 import { t } from "./i18n";
@@ -7,7 +7,6 @@ import { Tag } from "./types";
 export type DocChannel = {
   // null for a version that is neither current stable nor beta
   tag: Tag | null;
-  version: string;
   major: string;
   minor: string;
 };
@@ -40,7 +39,7 @@ export const getDocumentTitle = ({
 }) => {
   const key = byTag(channel.tag, "title_stable", "title_beta", "title_version");
   return (
-    fill(t(`page.docs.${key}`), { title: name, version: channel.version }) +
+    fill(t(`page.docs.${key}`), { title: name, version: channel.minor }) +
     SUFFIX
   );
 };
@@ -106,7 +105,7 @@ export const getDocumentDescription = ({
     "channel_version",
   );
   const channelPhrase = fill(t(`page.docs.${channelKey}`), {
-    version: channel.version,
+    version: channel.minor,
   });
 
   const { ranked, remaining } = rankSections(headings);

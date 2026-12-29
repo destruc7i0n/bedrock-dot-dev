@@ -33,3 +33,23 @@ export function* bedrockVersionsInOrder(
     }
   }
 }
+
+export function isVersion(value?: string): boolean {
+  const parts = value?.split(".");
+  return (
+    parts?.length === 4 &&
+    parts.every(
+      (part) =>
+        part.length > 0 && [...part].every((ch) => ch >= "0" && ch <= "9"),
+    )
+  );
+}
+
+export function resolveFileName(file: string, available: string[]) {
+  if (available.includes(file)) return file;
+  const name = file.toLowerCase();
+  return (
+    available.find((candidate) => candidate.toLowerCase() === name) ??
+    available[0]
+  );
+}

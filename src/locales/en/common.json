@@ -25,6 +25,7 @@
       "title_version": "{title} – Minecraft Bedrock {version} Documentation",
       "channel_stable": "stable release {version}",
       "channel_beta": "preview build {version}",
+      "source_version": "This page is archived under {{archive}}. The original document lists version {{source}}.",
       "channel_version": "version {version}",
       "description": "{title} documentation for Minecraft: Bedrock Edition, {channel}.",
       "description_sections": "{title} documentation for Minecraft: Bedrock Edition, {channel}. Covers {sections}.",
@@ -68,6 +69,7 @@
       "file_selection": "File Selection"
     },
     "sidebar": {
+      "retry": "Retry",
       "filter_title": "Filter",
       "version_title": "Version",
       "file_title": "File"

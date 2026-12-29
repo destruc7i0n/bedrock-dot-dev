@@ -6,13 +6,8 @@ import { SitemapStream, streamToPromise } from "sitemap";
 import { LIVE_URL } from "@lib/constants/env";
 import { getLastModified, lastModifiedFor } from "@lib/docs/lastmod";
 import { getTaggedFiles } from "@lib/docs/tagged";
+import { docPath } from "@lib/docs/urls";
 import { Locale } from "@lib/i18n";
-import { docPath } from "@lib/markdown";
-
-if (!process.env.VERCEL_GITHUB_DEPLOYMENT && process.platform !== "darwin") {
-  console.log("sitemap.xml not generated");
-  process.exit(0);
-}
 
 const main = async () => {
   const stream = new SitemapStream({ hostname: LIVE_URL });

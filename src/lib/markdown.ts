@@ -1,12 +1,5 @@
 import { ALGOLIA_MCP_TOOL, ALGOLIA_MCP_URL } from "./constants/algolia";
 import { LIVE_URL } from "./constants/env";
-import type { Tag } from "./types";
-
-export const docPath = (tag: Tag | string, file: string) =>
-  `/docs/${tag}/${encodeURIComponent(file)}`;
-
-export const docMarkdownPath = (tag: Tag | string, file: string) =>
-  `${docPath(tag, file)}.md`;
 
 export const frontmatter = (fields: Record<string, string>) =>
   [

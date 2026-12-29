@@ -2,13 +2,9 @@ import type { APIRoute } from "astro";
 
 import { LIVE_URL } from "@lib/constants/env";
 import { getTaggedFiles } from "@lib/docs/tagged";
+import { docMarkdownPath } from "@lib/docs/urls";
 import { Locale, t } from "@lib/i18n";
-import {
-  docMarkdownPath,
-  frontmatter,
-  SEARCH,
-  WHEN_TO_USE,
-} from "@lib/markdown";
+import { frontmatter, SEARCH, WHEN_TO_USE } from "@lib/markdown";
 import { Tag } from "@lib/types";
 
 export const prerender = true;

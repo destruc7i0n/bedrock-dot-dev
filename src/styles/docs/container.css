@@ -1,8 +1,6 @@
-@import "./code/light.css";
-@import "./code/dark.css";
-@import "./code/monocraft.css";
+@import "../code/highlights.css";
 
-@reference "./tailwind.css";
+@reference "../tailwind.css";
 
 .docs-content {
   overflow-x: auto;
@@ -37,6 +35,10 @@
       @apply no-underline;
       @apply outline-hidden;
     }
+  }
+
+  tr[id] {
+    scroll-margin-top: 4rem;
   }
 
   table {
@@ -102,8 +104,7 @@
     color: inherit;
   }
 
-  code[class*="language-"],
-  pre[class*="language-"] {
+  pre.highlights {
     @apply rounded-sm;
     @apply font-mono;
   }
