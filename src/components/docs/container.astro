@@ -1,0 +1,42 @@
+---
+import { getDocAlerts } from "@lib/docs/alerts";
+import { t } from "@lib/i18n";
+import type { DocChannel } from "@lib/seo";
+
+import DocsAlert from "./alert.astro";
+import DocMeta from "./meta.astro";
+
+import "@styles/docs/container.css";
+
+interface Props {
+  html: string;
+  file: string;
+  sourceVersion?: string;
+  name: string;
+  channel: DocChannel;
+}
+
+const { html, file, sourceVersion, name, channel } = Astro.props;
+const alerts = getDocAlerts(file, channel.minor);
+---
+
+<div class="w-0 flex-1 bg-white dark:bg-dark-gray-900">
+  <DocMeta name={name} channel={channel} />
+  <div class="mx-auto p-4 lg:max-w-[90%] lg:px-0">
+    {alerts.map((alert) => <DocsAlert {...alert} />)}
+    {
+      sourceVersion && sourceVersion !== channel.minor && (
+        <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
+          {t("page.docs.source_version", {
+            archive: channel.minor,
+            source: sourceVersion,
+          })}
+        </p>
+      )
+    }
+    <div
+      class="docs-content text-gray-900 dark:text-gray-200"
+      set:html={html}
+    />
+  </div>
+</div>

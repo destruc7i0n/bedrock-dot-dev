@@ -44,12 +44,25 @@ const { class: className } = Astro.props;
 
     const unsub = sidebarOpen.subscribe(updateIcons);
 
-    const handleClick = () => sidebarOpen.set(!sidebarOpen.get());
+    let lastToggle = 0;
+    let rapidToggles = 0;
+    const handleClick = (event: MouseEvent) => {
+      sidebarOpen.set(!sidebarOpen.get());
+      rapidToggles = event.timeStamp - lastToggle > 750 ? 1 : rapidToggles + 1;
+      lastToggle = event.timeStamp;
+      if (rapidToggles === 7) {
+        document.documentElement.classList.toggle("monocraft");
+        rapidToggles = 0;
+      }
+    };
     button.addEventListener("click", handleClick);
 
     document.addEventListener(
       "astro:before-swap",
-      () => {
+      (event) => {
+        if (document.documentElement.classList.contains("monocraft")) {
+          event.newDocument.documentElement.classList.add("monocraft");
+        }
         unsub();
         button.removeEventListener("click", handleClick);
       },

@@ -1,4 +1,4 @@
-import type { Heading } from "../html/scrape/headings";
+export type Heading = { level: number; title: string };
 
 export interface SidebarStructureElement {
   title: string;

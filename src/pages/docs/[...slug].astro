@@ -2,17 +2,23 @@
 import { Font } from "astro:assets";
 
 import BackToTop from "@components/docs/back-to-top.astro";
-import DocsContainer from "@components/docs/docs-container.astro";
+import DocsContainer from "@components/docs/container.astro";
 import Header from "@components/docs/header.astro";
 import Footer from "@components/footer.astro";
 import Sidebar from "@components/sidebar/sidebar.astro";
 import Layout from "@layouts/layout.astro";
 
+import { LIVE_URL } from "@lib/constants/env";
 import { getLastModified, lastModifiedFor } from "@lib/docs/lastmod";
 import { processDoc } from "@lib/docs/process";
-import { readDocSource, readProcessedDoc } from "@lib/docs/read";
+import {
+  readDocDigests,
+  readDocSource,
+  readProcessedDoc,
+} from "@lib/docs/read";
+import { getSiteDigest } from "@lib/docs/site-digest";
+import { docMarkdownPath } from "@lib/docs/urls";
 import { Locale } from "@lib/i18n";
-import { docMarkdownPath } from "@lib/markdown";
 import { getOgImageUrl } from "@lib/og-image";
 import type { DocChannel } from "@lib/seo";
 import {
@@ -30,39 +36,35 @@ import { getVersions } from "@lib/versions/list";
 export async function getStaticPaths() {
   const versions = await getVersions(Locale.English);
   const tags = await getTags(Locale.English);
+  const digests = import.meta.env.DEV ? {} : await readDocDigests();
+  const site = import.meta.env.DEV ? undefined : getSiteDigest();
   const paths = [];
 
-  // Generate paths from versions structure - no file processing here
   for (const [major, minor, files] of bedrockVersionsInOrder(versions)) {
     for (const file of files) {
       const version = [major, minor];
 
-      // Main versioned route: /docs/major/minor/file
-      paths.push({
-        params: { slug: `${major}/${minor}/${file}` },
-        props: {
-          pathInfo: [major, minor, file],
-          tags,
-        },
-      });
-
-      // Tagged routes (stable/beta)
       const tag = getVersionTag(version, tags);
-      if (tag === Tag.Stable) {
+      const digest = digests[`${Locale.English}/${major}/${minor}/${file}`];
+      const modified = lastModifiedFor(getLastModified(), major, minor, file);
+      const props = { pathInfo: [major, minor, file], tag };
+      const slugs = [`${major}/${minor}/${file}`];
+      if (tag) slugs.push(`${tag}/${file}`);
+      for (const slug of slugs) {
         paths.push({
-          params: { slug: `stable/${file}` },
-          props: {
-            pathInfo: [major, minor, file],
-            tags,
-          },
-        });
-      } else if (tag === Tag.Beta) {
-        paths.push({
-          params: { slug: `beta/${file}` },
-          props: {
-            pathInfo: [major, minor, file],
-            tags,
-          },
+          params: { slug },
+          props,
+          ...(digest && {
+            cacheKey: JSON.stringify([
+              site,
+              digest,
+              slug,
+              tag,
+              modified,
+              LIVE_URL,
+              import.meta.env.PUBLIC_GA_MEASUREMENT_ID,
+            ]),
+          }),
         });
       }
     }
@@ -71,7 +73,7 @@ export async function getStaticPaths() {
   return paths;
 }
 
-const { tags, pathInfo } = Astro.props;
+const { tag, pathInfo } = Astro.props;
 const [major, minor, file] = pathInfo;
 
 const doc = { major, minor, file };
@@ -87,13 +89,10 @@ const slugParts = slugRaw.split("/").filter(Boolean);
 const isStableRoute = slugParts[0] === "stable";
 const isBetaRoute = slugParts[0] === "beta";
 
-// Build page title and description
 const documentTitle = docTitle.title || file || "Documentation";
-const htmlVersion = docTitle.version || minor;
 
 const channel: DocChannel = {
   tag: isStableRoute ? Tag.Stable : isBetaRoute ? Tag.Beta : null,
-  version: htmlVersion,
   major,
   minor,
 };
@@ -105,7 +104,6 @@ const description = getDocumentDescription({
   headings,
 });
 
-// only the tagged routes have a markdown twin
 const markdownHref =
   isStableRoute || isBetaRoute ? docMarkdownPath(slugParts[0], file) : null;
 
@@ -114,7 +112,7 @@ const structuredData = [
     title: documentTitle,
     description,
     path: Astro.url.pathname,
-    version: htmlVersion,
+    version: minor,
     dateModified: lastModifiedFor(getLastModified(), major, minor, file),
   }),
   breadcrumbSchema(
@@ -126,8 +124,7 @@ const structuredData = [
   ),
 ];
 
-// OG image URL
-const versionParam = isStableRoute || isBetaRoute ? slugParts[0] : htmlVersion;
+const versionParam = isStableRoute || isBetaRoute ? slugParts[0] : minor;
 const ogImageUrl = getOgImageUrl({ file, version: versionParam });
 ---
 
@@ -166,12 +163,12 @@ const ogImageUrl = getOgImageUrl({ file, version: versionParam });
       file={file}
       major={major}
       minor={minor}
-      tags={tags}
+      tag={tag}
     />
     <DocsContainer
       html={html}
       file={file}
-      version={minor}
+      sourceVersion={docTitle.version}
       name={documentTitle}
       channel={channel}
     />

@@ -1,5 +1,6 @@
-import { Glob } from "bun";
 import { sep } from "path";
+
+import { Glob } from "bun";
 
 import { DOCS_SUBMODULE_PATH } from "@lib/docs/constants";
 import { groupVersionsByLocale, Locale } from "@lib/i18n";

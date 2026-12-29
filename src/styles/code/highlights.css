@@ -1,0 +1,65 @@
+/* Palette based on the Prism default and Atom Dark themes. */
+.docs-content pre.highlights {
+  --hls-background: #f5f2f0;
+  --hls-foreground: black;
+  --hls-comment: slategray;
+  --hls-punctuation: #999;
+  --hls-property: #905;
+  --hls-boolean: #905;
+  --hls-number: #905;
+  --hls-string: #690;
+  --hls-operator: #9a6e3a;
+  --hls-keyword: #07a;
+  --hls-function: #dd4a68;
+  --hls-variable: #e90;
+  --hls-comment-doc: var(--hls-comment);
+  --hls-punctuation-bracket: var(--hls-punctuation);
+  --hls-punctuation-delimiter: var(--hls-punctuation);
+  --hls-property-json-key: var(--hls-property);
+  --hls-constant: var(--hls-boolean);
+  --hls-constant-builtin: var(--hls-constant);
+  --hls-string-escape: var(--hls-string);
+  --hls-keyword-control: var(--hls-keyword);
+  --hls-keyword-declaration: var(--hls-keyword);
+  --hls-keyword-import: var(--hls-keyword);
+  --hls-keyword-operator: var(--hls-operator);
+  --hls-function-definition: var(--hls-function);
+  --hls-function-method: var(--hls-function);
+  --hls-variable-special: var(--hls-variable);
+
+  padding: 1em;
+  margin: 0.5em 0;
+  overflow: auto;
+  font-size: 1em;
+  line-height: 1.5;
+  tab-size: 4;
+  text-shadow: 0 1px white;
+  white-space: pre;
+  word-break: normal;
+  hyphens: none;
+
+  code {
+    font: inherit;
+  }
+
+  .dark & {
+    --hls-background: #101214;
+    --hls-foreground: #c5c8c6;
+    --hls-comment: #7c7c7c;
+    --hls-punctuation: #c5c8c6;
+    --hls-property: #96cbfe;
+    --hls-boolean: #99cc99;
+    --hls-number: #ff73fd;
+    --hls-string: #a8ff60;
+    --hls-operator: #ededed;
+    --hls-keyword: #96cbfe;
+    --hls-function: #dad085;
+    --hls-variable: #c6c5fe;
+    text-shadow: 0 1px rgb(0 0 0 / 30%);
+    border-radius: 0.3em;
+  }
+
+  .monocraft & {
+    font-family: var(--font-monocraft), monospace;
+  }
+}

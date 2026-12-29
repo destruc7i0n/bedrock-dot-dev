@@ -1,6 +1,6 @@
 import type { BedrockVersions } from "@lib/versions/types";
 
-import { docPath } from "./markdown";
+import { docPath } from "./docs/urls";
 import { getVersionTag } from "./tags/util";
 import type { TagsResponse } from "./types";
 import { Tag } from "./types";
@@ -37,22 +37,6 @@ export const getMinorVersionTitle = (
   return title;
 };
 
-export const addHashIfNeeded = (s: string) => {
-  return s[0] === "#" ? s : `#${s}`;
-};
-
-export const removeHashIfNeeded = (s: string) => s.replace("#", "");
-
-export const getTagFromSlug = (slug: string | string[] | undefined) => {
-  if (typeof slug === "object" && slug.length === 2) {
-    if (["stable", "beta"].includes(slug[0])) {
-      if (slug[0] === "stable") return Tag.Stable;
-      else if (slug[0] === "beta") return Tag.Beta;
-    }
-  }
-  return null;
-};
-
 export type ParsedUrlResponse = {
   major: string;
   minor: string;
@@ -77,40 +61,10 @@ export const parseUrlQuery = (
   return parsed;
 };
 
-export const updateFileNames = (fileName: string): string => {
-  switch (fileName) {
-    case "MoLang":
-      return "Molang";
-    default:
-      return fileName;
-  }
-};
-
 export const isVersionSince = (version: string, since: string) => {
   return compareBedrockVersions(since, version) >= 0;
 };
 
 export const isVersionBefore = (version: string, before: string) => {
   return compareBedrockVersions(before, version) < 0;
-};
-
-export const isNewMolangFilename = (version: string): boolean => {
-  // check if version is newer than the one Mojang changed the MoLang to Molang
-  return isVersionSince(version, "1.17.30.24");
-};
-
-export const oneLine = (str: string) =>
-  str
-    .split(/\r?\n/)
-    .map((e) => e.trim())
-    .join("");
-
-export const isProduction = (): boolean => {
-  if (typeof process !== "undefined" && process.env?.NODE_ENV) {
-    return process.env.NODE_ENV === "production";
-  }
-  if (typeof import.meta !== "undefined" && import.meta.env) {
-    return import.meta.env.PROD;
-  }
-  return false;
 };

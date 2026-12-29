@@ -4,13 +4,12 @@ import { LIVE_URL } from "@lib/constants/env";
 import { processDoc } from "@lib/docs/process";
 import { readDocSource } from "@lib/docs/read";
 import { getTaggedFiles } from "@lib/docs/tagged";
-import { MARKDOWN_TRANSFORMS } from "@lib/html/transforms";
+import { docPath } from "@lib/docs/urls";
 import { Locale } from "@lib/i18n";
-import { docPath, frontmatter, indexBanner } from "@lib/markdown";
+import { frontmatter, indexBanner } from "@lib/markdown";
 
 export const prerender = true;
 
-// only the tagged routes, same as the sitemap
 export async function getStaticPaths() {
   const tagged = await getTaggedFiles(Locale.English);
 
@@ -31,15 +30,11 @@ export const GET: APIRoute = async ({ props }) => {
   };
 
   const identity = { major, minor, file };
-  const doc = processDoc(
-    await readDocSource(identity),
-    identity,
-    MARKDOWN_TRANSFORMS,
-  );
+  const doc = processDoc(await readDocSource(identity), identity, "markdown");
 
   const meta = frontmatter({
     title: JSON.stringify(doc.title.title || file),
-    version: doc.title.version || minor,
+    version: minor,
     channel: tag,
     source: `${LIVE_URL}${docPath(tag, file)}`,
   });

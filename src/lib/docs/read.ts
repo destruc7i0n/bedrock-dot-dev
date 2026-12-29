@@ -63,3 +63,14 @@ export async function readProcessedDoc(
     );
   }
 }
+
+export async function readDocDigests(): Promise<Record<string, string>> {
+  try {
+    return JSON.parse(
+      await readFile(join(PROCESSED_DOCS_PATH, "digests.json"), "utf8"),
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}

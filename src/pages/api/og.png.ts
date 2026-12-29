@@ -6,10 +6,10 @@ import { ImageResponse } from "takumi-js/response";
 
 import { OgCard } from "@components/og-card";
 
-import { VERSION } from "@lib/html/regex";
 import { Locale } from "@lib/i18n";
 import { getTags } from "@lib/tags";
 import { Tag } from "@lib/types";
+import { isVersion } from "@lib/versions/helpers";
 
 export const prerender = false;
 
@@ -114,7 +114,7 @@ const resolveVersion = (
     case null:
       return { taggedVersion: null, version: null };
     default:
-      if (!versionParam.match(VERSION)) return null;
+      if (!isVersion(versionParam)) return null;
       return { taggedVersion: null, version: versionParam };
   }
 };

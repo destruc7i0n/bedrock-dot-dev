@@ -5,42 +5,22 @@
     "docs:manifest": {
       "inputs": [
         "data/docs/bedrock-dev-docs/**/*.html",
-        "scripts/generate-docs-manifest.ts",
-        "scripts/lib/docs.ts",
+        "scripts/docs/manifest.ts",
+        "scripts/docs/scan.ts",
         "src/lib/docs/constants.ts",
         "src/lib/i18n.ts",
         "src/locales/**",
         "src/lib/versions/types.ts",
-        "src/lib/versions/transform.ts",
-        "src/lib/versions/helpers.ts",
         "tsconfig.json"
       ],
-      "outputs": ["public/static/docs.json", ".generated/versions.json"],
+      "outputs": ["public/static/docs.json"],
       "outputLogs": "new-only",
       "env": ["!PUBLIC_*"]
     },
     "docs:process": {
       "dependsOn": ["docs:manifest"],
-      "inputs": [
-        "data/docs/bedrock-dev-docs/**/*.html",
-        "scripts/process-docs.ts",
-        "src/lib/docs/**",
-        "src/lib/html/**",
-        "src/lib/versions/**",
-        "src/lib/i18n.ts",
-        "src/locales/**",
-        "src/lib/log.ts",
-        "src/lib/util.ts",
-        "src/lib/tags/util.ts",
-        "src/lib/types.ts",
-        "src/lib/markdown.ts",
-        "src/lib/constants/algolia.ts",
-        "src/lib/constants/env.ts",
-        "tsconfig.json"
-      ],
-      "outputs": [".generated/docs/**"],
-      "outputLogs": "new-only",
-      "env": ["!PUBLIC_*"]
+      "cache": false,
+      "passThroughEnv": ["DOCS_WORKERS", "DOCS_CACHE_DIR"]
     },
     "docs:lastmod": {
       "cache": false
