@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { expect, test } from "bun:test";
-import { Parser } from "htmlparser2";
+import { DomUtils, parseDocument, Parser } from "htmlparser2";
 
 import { LIVE_URL } from "@lib/constants/env";
 import { readDocSource } from "@lib/docs/read";
@@ -20,37 +20,78 @@ async function checkPage(directory: string, version: string) {
   const path = join(directory, "index.html");
   const html = await Bun.file(path).text();
   expect(html.includes(`"version":"${version}"`), path).toBe(true);
-  const targets = new Set<string>();
-  const groups = new Set<string>();
+  const targets = new Map<string, number>();
   const links = new Set<string>();
-  const entries = new Set<string>();
   new Parser({
     onopentag(tag, attrs) {
-      if (attrs.id) targets.add(attrs.id);
+      if (attrs.id !== undefined) {
+        if (!attrs.id) throw new Error(`${path}: empty ID`);
+        if (targets.has(attrs.id))
+          throw new Error(`${path}: duplicate ID #${attrs.id}`);
+        targets.set(attrs.id, targets.size);
+      }
       if (tag !== "a") return;
       const classes = attrs.class?.split(" ");
       const header = classes?.includes("sidebar-title");
       if (!header && !classes?.includes("sidebar-id")) return;
       const id = decodeURIComponent(attrs.href.slice(1));
-      if (header) entries.clear();
-      const seen = header ? groups : entries;
-      if (seen.has(id))
+      if (links.has(id))
         throw new Error(`${path}: duplicate sidebar item #${id}`);
-      seen.add(id);
       links.add(id);
     },
   }).end(html);
-  for (const id of links)
-    if (!targets.has(id)) throw new Error(`${path}: missing target #${id}`);
+  expect(links.size, path).toBeGreaterThan(0);
+  let previous = -1;
+  for (const id of links) {
+    const position = targets.get(id);
+    if (position === undefined)
+      throw new Error(`${path}: missing target #${id}`);
+    if (position <= previous)
+      throw new Error(`${path}: out-of-order link #${id}`);
+    previous = position;
+  }
 }
 
-test("every archived page resolves its sidebar links without duplicate entries", async () => {
+test("each sidebar follows the article and links to unique targets", async () => {
   for (const [major, minor, files] of bedrockVersionsInOrder(versions)) {
     for (const file of files) {
       await checkPage(join(site, "docs", major, minor, file), minor);
     }
   }
 }, 180_000);
+
+test("MoLang query names have working permalinks in every version", async () => {
+  for (const [major, minor, files] of bedrockVersionsInOrder(versions)) {
+    const file = files.find((name) => name.toLowerCase() === "molang");
+    if (!file) continue;
+    const source = await readDocSource({ major, minor, file });
+    const rows = DomUtils.getElementsByTagName("tr", parseDocument(source));
+    const queries = rows
+      .map(
+        (row) => DomUtils.getElementsByTagName("td", row.children, false, 1)[0],
+      )
+      .filter(
+        (cell) =>
+          cell?.name === "td" &&
+          cell.children.every((child) => child.type === "text"),
+      )
+      .map((cell) => DomUtils.textContent(cell).trim())
+      .filter((name) => name.startsWith("query.") && name.length > 6);
+    const html = await Bun.file(
+      join(site, "docs", major, minor, file, "index.html"),
+    ).text();
+    const links = DomUtils.getElementsByTagName("h4", parseDocument(html))
+      .filter((h) => DomUtils.textContent(h).startsWith("query."))
+      .map((h) => {
+        const link = DomUtils.getElementsByTagName("a", h)[0];
+        expect(link?.attribs.href, minor).toBe(
+          "#" + encodeURIComponent(h.attribs.id),
+        );
+        return DomUtils.textContent(h).slice(0, -1);
+      });
+    expect(links, minor).toEqual(queries);
+  }
+}, 60_000);
 
 test("llms.txt links resolve and cover exactly the tagged Markdown pages", async () => {
   const listed: string[] = [];

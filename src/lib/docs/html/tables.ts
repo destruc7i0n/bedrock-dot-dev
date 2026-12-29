@@ -1,46 +1,65 @@
 import type { ParsedDoc } from "./parse";
-import { isEntitySection, type IndexLink, type SectionTable } from "./sidebar";
 
-const querySections = new Set([
-  "List of Entity Queries",
-  "List of Experimental Entity Queries",
+const entitySections = new Set([
+  "Components",
+  "Attributes",
+  "Properties",
+  "AI Goals",
 ]);
 
-interface OpenTable extends SectionTable {
+const queryCharacters = new Set("abcdefghijklmnopqrstuvwxyz0123456789_");
+
+function isQueryName(name: string) {
+  return (
+    name.startsWith("query.") &&
+    name
+      .split(".")
+      .every(
+        (part) =>
+          part.length > 0 &&
+          [...part.toLowerCase()].every((c) => queryCharacters.has(c)),
+      )
+  );
+}
+
+export interface IndexGroup {
+  title: string;
+  entries: Map<string, string>;
+}
+
+type Row = {
+  anchor?: number;
+  attribute?: number;
+};
+
+interface OpenTable {
+  section: string;
   start: number;
   depth: number;
   index: boolean;
-  linkedRows?: ReadonlySet<string>;
+  group?: IndexGroup;
+  linkedRows?: ReadonlyMap<string, string>;
   header: boolean;
   // Present only until the row's first cell opens.
-  row?: { anchor?: number };
-  cell?: { start: number; text: string; anchor?: number };
-}
-
-function groupLinks(links: IndexLink[]) {
-  const groups = new Map<string, Set<string>>();
-  let group: Set<string> | undefined;
-  for (const { id, header } of links) {
-    if (header) {
-      group = groups.get(id) ?? new Set();
-      groups.set(id, group);
-    } else group?.add(id);
-  }
-  return groups;
+  row?: Row;
+  cell?: Row & { start: number; text: string };
 }
 
 export class Tables {
   private firstTable = true;
+  private readonly molang: boolean;
+  private querySection = "";
   private section = "";
-  private linkedRows?: ReadonlySet<string>;
+  private linkedRows?: ReadonlyMap<string, string>;
   private table?: OpenTable;
-  private indexGroups?: ReadonlyMap<string, ReadonlySet<string>>;
   private readonly rowTargets = new Map<string, number>();
 
   constructor(
     private readonly doc: ParsedDoc,
     private readonly file: string,
-  ) {}
+  ) {
+    this.molang = file.toLowerCase() === "molang";
+  }
 
   get inside() {
     return this.table !== undefined;
@@ -50,18 +69,15 @@ export class Tables {
     return this.table?.depth === 1 ? this.table : undefined;
   }
 
-  // An empty section ends at the next peer heading, even without a table.
+  // A section without a table must not borrow rows from the next section.
   heading(level: number, name: string) {
     if (this.inside || !name) return;
-    this.linkedRows = this.indexGroups?.get(name);
+    if (this.molang && level === 1) this.querySection = name;
+    this.linkedRows = this.doc.index.get(name)?.entries;
     if (level > 2) return;
     const entity =
-      this.file === "Entities" && level === 2 && isEntitySection(name);
-    const query =
-      this.file.toLowerCase() === "molang" &&
-      level === 1 &&
-      querySections.has(name);
-    this.section = entity || query ? name : "";
+      this.file === "Entities" && level === 2 && entitySections.has(name);
+    this.section = entity ? name : "";
   }
 
   open(start: number) {
@@ -75,7 +91,6 @@ export class Tables {
       index: this.firstTable && !this.section,
       section: this.section,
       linkedRows: this.linkedRows,
-      ids: [],
       header: false,
     };
     this.firstTable = false;
@@ -85,13 +100,14 @@ export class Tables {
 
   close(end: number) {
     if (!this.table || --this.table.depth) return;
-    const { start, index, section, ids } = this.table;
+    const { start, index } = this.table;
     this.table = undefined;
-    if (index && this.doc.links.length) {
-      this.doc.edits.push({ kind: "remove", start, end });
-      this.indexGroups = groupLinks(this.doc.links);
+    if (index && this.doc.index.size) {
+      const { edits } = this.doc;
+      while (edits.length && edits[edits.length - 1].start >= start)
+        edits.pop();
+      edits.push({ kind: "remove", start, end });
     }
-    if (ids.length) this.doc.tables.push({ section, ids });
   }
 
   indexLink(href: string, text: string) {
@@ -99,24 +115,31 @@ export class Tables {
     if (!table?.index || !href.startsWith("#") || href.length === 1) return;
     const label = text.trimStart();
     const title = label.startsWith("#") ? label.slice(1) : label;
-    if (title)
-      this.doc.links.push({ id: href.slice(1), title, header: table.header });
+    if (!title) return;
+    const id = href.slice(1);
+    // Older generators repeat the group header before every row.
+    if (table.header || !table.group) {
+      const key = table.header ? id : "";
+      table.group = this.doc.index.get(key) ?? { title, entries: new Map() };
+      this.doc.index.set(key, table.group);
+    }
+    if (!table.header) table.group.entries.set(id, title);
   }
 
-  openCell(tag: string, end: number, id?: string) {
+  openCell(tag: string, end: number, attribute?: Row["attribute"]) {
     const table = this.outer;
     if (!table) return;
     if (tag === "tr") {
-      table.row = { anchor: id === undefined ? end - 1 : undefined };
+      table.row = attribute !== undefined ? { attribute } : { anchor: end - 1 };
       return;
     }
     if (tag === "th") table.header = true;
     else if (
       table.row &&
-      !table.index &&
-      (table.section || table.linkedRows?.size)
+      (this.molang ||
+        (!table.index && (table.section || table.linkedRows?.size)))
     )
-      table.cell = { start: end, text: "", anchor: table.row.anchor };
+      table.cell = { start: end, text: "", ...table.row };
     table.row = undefined;
   }
 
@@ -129,16 +152,43 @@ export class Tables {
     const table = this.outer;
     if (!table) return;
     table.header = false;
-    const { cell, section, linkedRows, ids } = table;
+    const { cell, section, linkedRows } = table;
     if (!cell) return;
     table.cell = undefined;
     const name = cell.text.trim();
-    if (querySections.has(section) && name.startsWith("query.")) {
-      this.doc.edits.push({ kind: "query", start: cell.start, end, name });
+    if (
+      this.molang &&
+      isQueryName(name) &&
+      this.doc.source.slice(cell.start, end).trim() === name
+    ) {
+      // A query table may precede any index and contain links in its descriptions.
+      table.index = false;
+      if (cell.attribute !== undefined) {
+        const attr = this.doc.edits[cell.attribute];
+        if (attr.kind === "idAttribute" && attr.id === name)
+          this.doc.edits[cell.attribute] = {
+            kind: "remove",
+            start: attr.start,
+            end: attr.end,
+          };
+      }
+      this.doc.edits.push({
+        kind: "query",
+        section: this.querySection,
+        start: cell.start,
+        end,
+        name,
+        id: name,
+      });
       return;
     }
-    const component = isEntitySection(section) && name.startsWith("minecraft:");
-    if (component) ids.push(name);
+    const component =
+      entitySections.has(section) && name.startsWith("minecraft:");
+    if (component) {
+      const ids = this.doc.sections.get(section) ?? new Set<string>();
+      ids.add(name);
+      this.doc.sections.set(section, ids);
+    }
     if (
       (component || linkedRows?.has(name)) &&
       cell.anchor !== undefined &&
@@ -152,7 +202,7 @@ export class Tables {
     for (const [id, offset] of this.rowTargets) {
       if (!existingIds.has(id))
         this.doc.edits.push({
-          kind: "rowAnchor",
+          kind: "idAttribute",
           id,
           start: offset,
           end: offset,

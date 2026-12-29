@@ -1,26 +1,32 @@
 import { Parser } from "htmlparser2";
 
 import type { Heading } from "../types";
+import { assignAnchors } from "./anchors";
 import type { CodeLanguage } from "./highlight";
-import type { IndexLink, SectionTable } from "./sidebar";
-import { Tables } from "./tables";
+import { Tables, type IndexGroup } from "./tables";
 
 type Range = { start: number; end: number };
 // A source range to replace. Headings and prose can contain further edits.
 export type Edit = Range &
   (
-    | { kind: "heading"; level: number; id: string; content: Range }
+    | {
+        kind: "heading";
+        level: number;
+        id: string;
+        parent?: string;
+        content: Range;
+      }
     | { kind: "code"; source: string; language?: CodeLanguage }
-    | { kind: "query"; name: string }
-    | { kind: "rowAnchor"; id: string }
+    | { kind: "query"; name: string; id: string; section: string }
+    | { kind: "idAttribute"; id: string }
     | { kind: "remove" | "prose" }
   );
 
 export interface ParsedDoc {
   source: string;
   headings: Heading[];
-  links: IndexLink[];
-  tables: SectionTable[];
+  index: Map<string, IndexGroup>;
+  sections: Map<string, Set<string>>;
   edits: Edit[];
 }
 
@@ -44,19 +50,16 @@ const levels = new Map(
 
 // Only track the generator's structural elements. Documents also contain
 // literal examples like <float> that never have a corresponding close tag.
-export function parseDocument(
-  source: string,
-  file: string,
-  markdown = false,
-): ParsedDoc {
+export function parseDocument(source: string, file: string, markdown = false) {
   const doc: ParsedDoc = {
     source,
     headings: [],
-    links: [],
-    tables: [],
+    index: new Map(),
+    sections: new Map(),
     edits: [],
   };
   const { edits } = doc;
+  const parents: string[] = [];
   let heading:
     | {
         start: number;
@@ -71,7 +74,9 @@ export function parseDocument(
   let pre: { start: number; text: string; language: CodeLanguage } | undefined;
   let link: { start: number; href: string; text: string } | undefined;
   const tables = new Tables(doc, file);
-  const existingIds = new Set<string>();
+
+  let idAttribute: Range | undefined;
+
   let proseStart: number | undefined;
   let hasText = false;
 
@@ -94,6 +99,7 @@ export function parseDocument(
       return;
     }
     if (!tables.inside) endProse(heading.start);
+    parents.length = level - 1;
     if (id)
       edits.push({
         kind: "heading",
@@ -101,8 +107,10 @@ export function parseDocument(
         end,
         level,
         id,
+        parent: parents.findLast(Boolean),
         content: { start: inner, end: innerEnd },
       });
+    parents.push(id);
     tables.heading(level, id || title);
     if (!tables.inside) proseStart = end;
     heading = undefined;
@@ -125,8 +133,26 @@ export function parseDocument(
     onopentag(tag, attrs) {
       const start = parser.startIndex;
       const end = parser.endIndex + 1;
-      if (attrs.id) existingIds.add(attrs.id);
+
+      const highlighted =
+        tag === "pre" &&
+        (attrs.class === "language-json" ||
+          attrs.class === "language-javascript");
+      if (pre || highlighted || tag === "textarea") {
+        if (markdown && attrs.id && idAttribute)
+          edits.push({ kind: "remove", ...idAttribute });
+      }
+      if (pre) return;
       const level = levels.get(tag);
+      if (
+        attrs.id &&
+        idAttribute &&
+        !level &&
+        !highlighted &&
+        tag !== "textarea" &&
+        !(tag === "p" && heading)
+      )
+        edits.push({ kind: "idAttribute", id: attrs.id, ...idAttribute });
       if (level) {
         heading = { start, level, id: attrs.id ?? "", text: "", inner: end };
       } else if (tag === "p" && heading && attrs.id) {
@@ -135,12 +161,7 @@ export function parseDocument(
       } else if (tag === "table") {
         if (!tables.inside) endProse(start);
         tables.open(start);
-      } else if (
-        !markdown &&
-        tag === "pre" &&
-        (attrs.class === "language-json" ||
-          attrs.class === "language-javascript")
-      ) {
+      } else if (highlighted) {
         // Older generators already wrapped the example in token spans.
         if (!tables.inside) endProse(start);
         pre = {
@@ -164,7 +185,7 @@ export function parseDocument(
           end: source.startsWith("</link>", end) ? end + 7 : end,
         });
       } else if (tag === "tr" || tag === "th" || tag === "td") {
-        tables.openCell(tag, end, attrs.id);
+        tables.openCell(tag, end, attrs.id ? edits.length - 1 : undefined);
       }
     },
     ontext(text) {
@@ -176,6 +197,7 @@ export function parseDocument(
         hasText = true;
     },
     onclosetag(tag, implied) {
+      if (pre && tag !== "pre") return;
       const start = parser.startIndex;
       const end = implied ? start : parser.endIndex + 1;
       if (tag === "p" && heading) heading.innerEnd = start;
@@ -183,13 +205,14 @@ export function parseDocument(
       else if (tag === "a") closeLink(end);
       else if (tag === "th" || tag === "td") tables.closeCell(start);
       else if (tag === "pre" && pre) {
-        edits.push({
-          kind: "code",
-          start: pre.start,
-          end,
-          source: pre.text,
-          language: pre.language,
-        });
+        if (!markdown)
+          edits.push({
+            kind: "code",
+            start: pre.start,
+            end,
+            source: pre.text,
+            language: pre.language,
+          });
         pre = undefined;
         if (!tables.inside) proseStart = end;
       } else if (tag === "textarea" && code) {
@@ -206,19 +229,24 @@ export function parseDocument(
         if (!tables.inside) proseStart = end;
       } else if (tag === "body") endProse(start);
     },
-    onattribute: markdown
-      ? (name) => {
-          if (presentation.has(name))
-            edits.push({
-              kind: "remove",
-              start: parser.startIndex - 1,
-              end: parser.endIndex,
-            });
-        }
-      : undefined,
+    onattribute(name) {
+      if (name === "id")
+        idAttribute = {
+          start: parser.startIndex - 1,
+          end: parser.endIndex,
+        };
+      if (markdown && presentation.has(name))
+        edits.push({
+          kind: "remove",
+          start: parser.startIndex - 1,
+          end: parser.endIndex,
+        });
+    },
   });
   parser.end(source);
   endProse(source.length);
-  if (!markdown) tables.addMissingAnchors(existingIds);
-  return doc;
+  const existingIds = new Set<string>();
+  for (const edit of edits) if ("id" in edit) existingIds.add(edit.id);
+  tables.addMissingAnchors(existingIds);
+  return { ...doc, targets: assignAnchors(doc, file) };
 }

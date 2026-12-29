@@ -14,7 +14,7 @@ export function processDoc(
   return {
     ...doc,
     html: renderDocument(parsed, doc, format),
-    sidebar: buildSidebar(parsed.links, parsed.tables),
+    sidebar: buildSidebar(parsed),
     title: getTitle(title?.title ?? ""),
     headings,
   };
