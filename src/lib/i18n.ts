@@ -89,6 +89,6 @@ export const ensureI18n = () => {
 export const changeLocale = (locale: Locale) =>
   ensureI18n().changeLanguage(locale);
 
-export const t = (key: string, options?: TOptions) => {
+export const t = (key: string, options: TOptions = {}) => {
   return ensureI18n().t(key, options);
 };

@@ -9,15 +9,16 @@ import vercelRedirects from "./src/integrations/vercel-redirects";
 export default defineConfig({
   site: "https://bedrock.dev",
   output: "static",
-  experimental: { incrementalBuild: true },
+  experimental: {
+    incrementalBuild: true,
+    parallelPrerender: { workers: 4 },
+  },
   trailingSlash: "never",
   prefetch: true,
   integrations: [react(), vercelRedirects()],
   adapter: vercel(),
   build: {
     redirects: false,
-    // Astro 7.2 disables its incremental cache above one render at a time.
-    concurrency: 1,
   },
   vite: {
     plugins: [tailwindcss()],

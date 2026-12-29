@@ -28,11 +28,8 @@ jobs:
       - name: Verify generated documentation
         run: bun run test:docs
 
-      - name: Run ESLint
-        run: bunx --bun eslint .
-
-      - name: Run Astro check
-        run: bun run check
+      - name: Run Bun lint
+        run: bun lint
 
       - name: Run type check
-        run: bun run type-check
+        run: bun check
