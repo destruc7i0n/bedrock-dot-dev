@@ -1,7 +1,5 @@
 import js from "@eslint/js";
 import astro from "eslint-plugin-astro";
-import prettier from "eslint-plugin-prettier";
-import reactHooks from "eslint-plugin-react-hooks";
 import turbo from "eslint-plugin-turbo";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
@@ -20,13 +18,9 @@ export default defineConfig([
   tseslint.configs.recommended,
   {
     plugins: {
-      prettier: prettier,
-      "react-hooks": reactHooks,
       turbo,
     },
     rules: {
-      // disable warnings, since prettier should format on save
-      "prettier/prettier": "off",
       "turbo/no-undeclared-env-vars": [
         "error",
         { allowList: ["^(DEV|PROD|SSR)$"] },
