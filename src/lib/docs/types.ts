@@ -10,9 +10,7 @@ export interface SidebarStructureGroup {
   elements: SidebarStructureElement[];
 }
 
-export type SidebarStructure = {
-  [key: string]: SidebarStructureGroup;
-};
+export type SidebarStructure = SidebarStructureGroup[];
 
 export interface DocIdentity {
   major: string;

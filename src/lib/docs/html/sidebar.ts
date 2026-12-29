@@ -1,55 +1,65 @@
 import type { SidebarStructure, SidebarStructureElement } from "../types";
+import type { parseDocument } from "./parse";
 
-export interface IndexLink extends SidebarStructureElement {
+interface Link extends SidebarStructureElement {
+  start: number;
   header: boolean;
 }
 
-export interface SectionTable {
-  section: string;
-  ids: string[];
-}
+export function buildSidebar({
+  index,
+  sections,
+  targets: { groups, owners },
+}: ReturnType<typeof parseDocument>): SidebarStructure {
+  const links = new Map<string, Link>();
 
-const componentSections = new Set(["Components", "Attributes", "Properties"]);
-
-function tableGroup(section: string) {
-  return componentSections.has(section) ? "Components" : section;
-}
-
-export function isEntitySection(section: string) {
-  return section === "AI Goals" || componentSections.has(section);
-}
-
-// Some releases list the same section in both the index and a summary
-// table. The index can also contain legacy IDs missing from the table.
-export function buildSidebar(
-  links: IndexLink[],
-  tables: SectionTable[],
-): SidebarStructure {
-  // Sections with summary rows lead the sidebar under their own name.
-  const sidebar: SidebarStructure = {};
-  for (const id of ["Components", "AI Goals"]) {
-    const elements = tables
-      .filter(({ section }) => id === tableGroup(section))
-      .flatMap(({ ids }) => ids.map((name) => ({ id: name, title: name })));
-    if (elements.length) sidebar[id] = { header: { id, title: id }, elements };
+  function add(
+    target: { id: string; start: number },
+    title: string,
+    header: boolean,
+  ) {
+    const { id, start } = target;
+    if (!links.has(id)) links.set(id, { id, title, start, header });
   }
 
-  // Index links join their section's table group, or form a "#" group.
-  const tabled = new Set(Object.keys(sidebar));
-  let group = "";
-  for (const { header, id, title } of links) {
-    if (header) group = tabled.has(id) ? id : "#" + id;
+  for (const [id, { title, entries }] of index) {
+    const headers = groups.get(id) ?? [];
+    const header = headers.find((t) => !owners.has(t)) ?? headers[0];
+    if (header) add(header, title, true);
+    const start = header?.start ?? -1;
+    const end = headers.find((t) => t.start > start)?.start ?? Infinity;
+    // Keep sibling sections together at the top level if one has a list of its own.
+    const expand = [...entries.keys()].some((name) => sections.has(name));
+    for (const [name, label] of entries) {
+      const targets = groups.get(name) ?? [];
+      const children = targets.filter(
+        (t) => owners.get(t) === id && t.start > start && t.start < end,
+      );
+      if (children.length) {
+        for (const child of children) add(child, label, expand);
+      } else {
+        const target = targets.find((t) => t.start > start && !links.has(t.id));
+        if (target) add(target, label, expand);
+      }
+    }
+  }
+
+  for (const [section, ids] of sections) {
+    const header = groups.get(section)?.[0];
+    if (header) add(header, section, true);
+    for (const name of ids) {
+      for (const target of groups.get(name) ?? []) add(target, name, false);
+    }
+  }
+
+  const sidebar: SidebarStructure = [];
+  for (const { id, title, header } of [...links.values()].sort(
+    (a, b) => a.start - b.start,
+  )) {
+    const group = sidebar.at(-1);
     const item = { id, title };
-    sidebar[group] ??= { header: item, elements: [] };
-    if (!header) sidebar[group].elements.push(item);
-  }
-
-  sidebar.Components?.elements.sort((a, b) => a.title.localeCompare(b.title));
-  for (const entry of Object.values(sidebar)) {
-    const unique = new Map<string, SidebarStructureElement>();
-    for (const item of entry.elements)
-      if (!unique.has(item.id)) unique.set(item.id, item);
-    entry.elements = [...unique.values()];
+    if (header || !group) sidebar.push({ header: item, elements: [] });
+    else group.elements.push(item);
   }
   return sidebar;
 }

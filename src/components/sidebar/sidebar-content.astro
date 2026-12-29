@@ -15,7 +15,7 @@ const { sidebar, file } = Astro.props;
   class="content flex flex-1 flex-col overflow-y-auto overscroll-contain pb-48 md:pb-8"
 >
   {
-    Object.values(sidebar).map(({ header, elements }) => (
+    sidebar.map(({ header, elements }) => (
       <details class="sidebar-group group" open={file !== "Entities"}>
         <summary
           class:list={[
@@ -103,6 +103,10 @@ const { sidebar, file } = Astro.props;
       } catch {
         // an invalid fragment should clear the previous selection
       }
+      // Astro leaves stateless history entries to the browser on Back and Forward.
+      if (hash && event.type === "hashchange" && !history.state)
+        document.getElementById(hash)?.scrollIntoView();
+
       let selected: HTMLAnchorElement | undefined;
       for (const link of this.querySelectorAll<HTMLAnchorElement>("a")) {
         const active = decodeURIComponent(link.hash.slice(1)) === hash;

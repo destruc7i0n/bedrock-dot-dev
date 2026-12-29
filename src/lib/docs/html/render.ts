@@ -101,14 +101,14 @@ export function renderDocument(
     switch (edit.kind) {
       case "remove":
         return "";
-      case "rowAnchor":
+      case "idAttribute":
         return ` id="${Bun.escapeHTML(edit.id)}"`;
       case "heading": {
         const { start, end } = edit.content;
         return heading(edit.level, edit.id, render(start, end));
       }
       case "query":
-        return heading(4, edit.name, Bun.escapeHTML(edit.name));
+        return heading(4, edit.id, Bun.escapeHTML(edit.name));
       case "code":
         return markdown
           ? "\n\n```json\n" + edit.source.trim() + "\n```\n\n"
