@@ -40,6 +40,7 @@
     },
     "header": {
       "wiki_link": "Wiki",
+      "docs_link": "Docs",
       "packs_link": "Packs",
       "discord_link": "Discord"
     },
@@ -94,6 +95,10 @@
     "recipes": "Recipes",
     "texture_sets": "Texture Sets",
     "client_biomes": "Client Biomes",
-    "entity_timeline_events": "Entity Timeline Events"
+    "entity_timeline_events": "Entity Timeline Events",
+    "atmospherics": "Atmospherics",
+    "color_grading_and_tonemapping": "Color Grading and Tonemapping",
+    "lighting": "Lighting",
+    "water": "Water"
   }
 }

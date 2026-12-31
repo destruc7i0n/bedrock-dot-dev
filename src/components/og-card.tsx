@@ -1,93 +1,189 @@
-// the /api/og.png layout, split out since astro only routes .ts/.js
+import { t } from "@lib/i18n";
+import { getOgIconName } from "@lib/og-image";
 import { Tag } from "@lib/types";
-
-import trans from "../locales/en/common.json";
-
-const ACCENTS = {
-  stable: { bar: "rgb(37, 99, 235)", glow: "rgba(37, 99, 235, 0.85)" }, // blue-600
-  beta: { bar: "rgb(234, 179, 8)", glow: "rgba(234, 179, 8, 0.85)" }, // yellow-500
-};
-
-// longer titles step down a size
-const titleSize = (file: string) =>
-  file.length < 16 ? "text-9xl" : file.length < 30 ? "text-8xl" : "text-7xl";
 
 export type OgCardProps = {
   file: string;
   taggedVersion: string | null;
   version: string | null;
-  asset: string | null;
+  getIcon: (name: string) => string | undefined;
 };
 
-const Badge = ({ label, color }: { label: string; color?: string }) => (
-  <h3
-    tw={`flex my-0 mr-4 rounded-xl p-2 px-4 text-4xl ${
-      color ? "text-white" : "bg-gray-200"
-    }`}
-    style={color ? { backgroundColor: color } : undefined}
-  >
-    {label}
-  </h3>
+const homeIcons = ["Recipes", "Biomes", "Home", "Blocks", "Item"];
+
+// Account for transparent padding in the source icons.
+const iconSizes: Record<string, number> = {
+  "404": 495,
+  animations: 360,
+  biomes: 378,
+  entities: 360,
+  entity_events: 429,
+  home: 364,
+  particles: 495,
+  scripting: 465,
+  ui: 364,
+  volumes: 375,
+  water: 470,
+};
+
+const iconSize = (name: string) => {
+  const key = getOgIconName(name);
+  return Object.hasOwn(iconSizes, key) ? iconSizes[key] : 388;
+};
+
+const HomeCard = ({ getIcon }: OgCardProps) => (
+  <div tw="flex flex-col items-center justify-center w-full h-full">
+    <div tw="flex items-center justify-center h-[220px]">
+      {homeIcons.map((name, index) => {
+        const icon = getIcon(name);
+        if (!icon) return null;
+        const distance = Math.abs(index - 2);
+        const size = Math.round(
+          ([220, 178, 152][distance] * iconSize(name)) / 360,
+        );
+        return (
+          <div
+            key={name}
+            tw="flex items-center justify-center w-[206px]"
+            style={{ opacity: [1, 0.94, 0.84][distance] }}
+          >
+            <img src={icon} width={size} height={size} alt="" />
+          </div>
+        );
+      })}
+    </div>
+    <div tw="mt-6 text-[140px] font-bold" style={{ letterSpacing: "-6px" }}>
+      bedrock.dev
+    </div>
+    <div tw="text-[40px] font-semibold text-gray-300">
+      {t("page.home.subtitle")}
+    </div>
+  </div>
 );
 
-const DocsCard = ({ file, taggedVersion, version, asset }: OgCardProps) => {
-  const accent = taggedVersion === Tag.Beta ? ACCENTS.beta : ACCENTS.stable;
+const getTitleLines = (file: string) => {
+  const split = file.includes(" and ")
+    ? file.indexOf(" and ")
+    : file.indexOf(" ");
+  if (file.length >= 12 && split > 0)
+    return [file.slice(0, split), file.slice(split + 1)];
+  return [file];
+};
 
-  return (
-    <div
-      tw="flex w-full h-full flex-row bg-gray-50 pl-16"
-      style={{ position: "relative" }}
-    >
-      <div
-        tw="absolute bottom-0 left-0 flex h-1 w-full"
-        style={{
-          backgroundColor: accent.bar,
-          boxShadow: `0 0 45px 12px ${accent.glow}`,
-        }}
-      />
-
-      <div tw="flex h-full w-[70%] flex-col justify-center">
-        <h2 tw="flex my-0 text-4xl font-bold text-gray-500">bedrock.dev</h2>
-        <h1 tw={`flex my-0 font-extrabold wrap-anywhere ${titleSize(file)}`}>
-          {file}
-        </h1>
-        <h2 tw="flex mt-2 mb-0 text-5xl font-medium">
-          {trans.page.docs.og_subtitle}
-        </h2>
-
-        <div tw="flex flex-row mt-4">
-          {taggedVersion && (
-            <Badge
-              label={
-                trans.component.version_chooser[
-                  `${taggedVersion}_string` as keyof typeof trans.component.version_chooser
-                ]
-              }
-              color={accent.bar}
-            />
-          )}
-          {version && <Badge label={version} />}
-        </div>
+const Version = ({ file, taggedVersion, version }: OgCardProps) => {
+  if (!version)
+    return (
+      <div tw="text-gray-300">
+        {file === "404"
+          ? t("page.not_found.message")
+          : file === "Packs"
+            ? t("page.packs.title")
+            : t("page.docs.og_subtitle")}
       </div>
+    );
+  if (!taggedVersion) return <div tw="text-gray-300">{version}</div>;
 
-      {asset && (
-        <div tw="flex h-full flex-1 items-center">
-          <img src={asset} width={320} height={320} alt="" />
-        </div>
-      )}
+  const preview = taggedVersion === Tag.Beta;
+  const label = preview
+    ? t("component.version_chooser.beta_string")
+    : t("component.version_chooser.stable_string");
+  return (
+    <div tw="flex items-center">
+      <div
+        tw="px-5 py-2 rounded-[14px]"
+        style={{
+          backgroundColor: preview ? "#eab308" : "#2563eb",
+          color: preview ? "#18191a" : "#fff",
+        }}
+      >
+        {label}
+      </div>
+      <div tw="ml-5 text-gray-300">{version}</div>
     </div>
   );
 };
 
-const HomeCard = () => (
-  <div tw="flex h-full w-full flex-col justify-center bg-gray-50 pl-16">
-    <h1 tw="flex my-0 text-9xl font-extrabold">bedrock.dev</h1>
-    <h2 tw="flex my-0 text-4xl font-medium">{trans.page.home.subtitle}</h2>
-  </div>
-);
+const DocsCard = (props: OgCardProps) => {
+  const { file, getIcon } = props;
+  const icon = getIcon(file);
+  const artworkSize = iconSize(file);
+  const isPacks = file === "Packs";
+  const title = isPacks
+    ? t("page.packs.website_title")
+    : t(`files.${getOgIconName(file)}`, { defaultValue: file });
+  const lines = getTitleLines(title);
+  const longest = Math.max(...lines.map((line) => line.length));
+  const size = Math.min(
+    lines.length > 1 ? 108 : 144,
+    Math.floor((icon ? 1160 : 1720) / longest),
+  );
+  return (
+    <div tw="flex relative w-full h-full">
+      {icon && (
+        <div
+          tw="absolute right-0 top-[3px] h-[624px]"
+          style={{
+            width: "100%",
+            backgroundImage: [
+              "radial-gradient(ellipse 790px 340px at left center, #242526 52%, transparent 100%)",
+              "linear-gradient(to right, #242526 27%, transparent 80%)",
+              "radial-gradient(circle, #56585a 2px, transparent 2.5px)",
+            ].join(", "),
+            backgroundSize: "100% 100%, 100% 100%, 24px 24px",
+          }}
+        >
+          <img
+            src={icon}
+            width={artworkSize}
+            height={artworkSize}
+            style={{
+              position: "absolute",
+              right: 256 - artworkSize / 2,
+              top: 312 - artworkSize / 2,
+              objectFit: "contain",
+            }}
+            alt=""
+          />
+        </div>
+      )}
+      <div tw="absolute left-[74px] top-[74px] flex items-baseline text-[43px] font-semibold">
+        bedrock.dev
+        {file !== "404" && (
+          <div tw="flex text-gray-400">
+            <span tw="ml-[14px] mr-3">/</span>
+            <span>
+              {isPacks
+                ? t("component.header.packs_link")
+                : t("component.header.docs_link")}
+            </span>
+          </div>
+        )}
+      </div>
+      <div
+        tw="absolute left-[67px] top-[145px] flex flex-col justify-center h-[302px] font-bold"
+        style={{
+          width: icon ? 668 : 1066,
+          fontSize: size,
+          letterSpacing: -size * 0.045,
+          lineHeight: 1.02,
+        }}
+      >
+        {lines.map((line, i) => (
+          <div key={i}>{line}</div>
+        ))}
+      </div>
+      <div tw="absolute left-[74px] top-[461px] flex text-[35px] font-semibold">
+        <Version {...props} />
+      </div>
+    </div>
+  );
+};
 
 export const OgCard = (props: OgCardProps) => (
-  <div tw="flex h-full w-full bg-white" style={{ fontFamily: "Inter" }}>
-    {props.file ? <DocsCard {...props} /> : <HomeCard />}
+  <div
+    tw="flex w-full h-full text-white"
+    style={{ fontFamily: "Inter", backgroundColor: "#242526" }}
+  >
+    {props.file ? <DocsCard {...props} /> : <HomeCard {...props} />}
   </div>
 );
