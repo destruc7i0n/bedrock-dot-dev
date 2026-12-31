@@ -11,7 +11,6 @@ export type OgCardProps = {
 
 const homeIcons = ["Recipes", "Biomes", "Home", "Blocks", "Item"];
 
-// Account for transparent padding in the source icons.
 const iconSizes: Record<string, number> = {
   "404": 495,
   animations: 360,
