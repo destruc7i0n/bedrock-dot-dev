@@ -4,9 +4,14 @@ import Navbar from "@components/homepage/navbar.astro";
 import Layout from "@layouts/layout.astro";
 
 import { t } from "@lib/i18n";
+import { getOgImageUrl } from "@lib/og-image";
 ---
 
-<Layout title="404 | bedrock.dev" description={t("page.not_found.message")}>
+<Layout
+  ogImage={getOgImageUrl({ file: "404" })}
+  title="404 | bedrock.dev"
+  description={t("page.not_found.message")}
+>
   <Fragment slot="head">
     <meta name="robots" content="noindex" />
   </Fragment>

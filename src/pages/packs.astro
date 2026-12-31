@@ -5,12 +5,14 @@ import PackCard from "@components/packs/pack-card.astro";
 import Layout from "@layouts/layout.astro";
 
 import { t } from "@lib/i18n";
+import { getOgImageUrl } from "@lib/og-image";
 import { getPackVersions } from "@lib/packs";
 
 const { versions, sorted: versionsSorted } = await getPackVersions();
 ---
 
 <Layout
+  ogImage={getOgImageUrl({ file: "Packs" })}
   title={`${t("page.packs.website_title")} | bedrock.dev`}
   description={t("page.packs.website_description")}
 >
