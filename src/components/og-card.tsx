@@ -9,65 +9,34 @@ export type OgCardProps = {
   getIcon: (name: string) => string | undefined;
 };
 
-const homeIcons = ["Recipes", "Biomes", "Home", "Blocks", "Item"];
-
-const iconSizes: Record<string, number> = {
-  "404": 495,
-  animations: 360,
-  biomes: 378,
-  entities: 360,
-  entity_events: 429,
-  home: 364,
-  particles: 495,
-  scripting: 465,
-  ui: 364,
-  volumes: 375,
-  water: 470,
-};
-
-const iconSize = (name: string) => {
-  const key = getOgIconName(name);
-  return Object.hasOwn(iconSizes, key) ? iconSizes[key] : 388;
-};
+const homeIcons = [
+  ["Recipes", "w-40 opacity-80"],
+  ["Biomes", "w-48 opacity-95"],
+  ["Home", "w-56"],
+  ["Blocks", "w-48 opacity-95"],
+  ["Item", "w-40 opacity-80"],
+] as const;
 
 const HomeCard = ({ getIcon }: OgCardProps) => (
   <div tw="flex flex-col items-center justify-center w-full h-full">
-    <div tw="flex items-center justify-center h-[220px]">
-      {homeIcons.map((name, index) => {
+    <div tw="flex items-center justify-center">
+      {homeIcons.map(([name, style]) => {
         const icon = getIcon(name);
-        if (!icon) return null;
-        const distance = Math.abs(index - 2);
-        const size = Math.round(
-          ([220, 178, 152][distance] * iconSize(name)) / 360,
-        );
         return (
-          <div
-            key={name}
-            tw="flex items-center justify-center w-[206px]"
-            style={{ opacity: [1, 0.94, 0.84][distance] }}
-          >
-            <img src={icon} width={size} height={size} alt="" />
-          </div>
+          icon && (
+            <div key={name} tw="flex items-center justify-center w-52">
+              <img src={icon} tw={style} alt="" />
+            </div>
+          )
         );
       })}
     </div>
-    <div tw="mt-6 text-[140px] font-bold" style={{ letterSpacing: "-6px" }}>
-      bedrock.dev
-    </div>
+    <div tw="mt-6 text-[140px] tracking-tighter font-bold">bedrock.dev</div>
     <div tw="text-[40px] font-semibold text-gray-300">
       {t("page.home.subtitle")}
     </div>
   </div>
 );
-
-const getTitleLines = (file: string) => {
-  const split = file.includes(" and ")
-    ? file.indexOf(" and ")
-    : file.indexOf(" ");
-  if (file.length >= 12 && split > 0)
-    return [file.slice(0, split), file.slice(split + 1)];
-  return [file];
-};
 
 const Version = ({ file, taggedVersion, version }: OgCardProps) => {
   if (!version)
@@ -89,7 +58,7 @@ const Version = ({ file, taggedVersion, version }: OgCardProps) => {
   return (
     <div tw="flex items-center">
       <div
-        tw="px-5 py-2 rounded-[14px]"
+        tw="px-5 py-2 rounded-xl"
         style={{
           backgroundColor: preview ? "#eab308" : "#2563eb",
           color: preview ? "#18191a" : "#fff",
@@ -102,78 +71,70 @@ const Version = ({ file, taggedVersion, version }: OgCardProps) => {
   );
 };
 
+const paddedIcons = new Set(["404", "particles", "scripting", "water"]);
+
+const dotPattern = {
+  backgroundImage: [
+    "radial-gradient(ellipse 66% 54% at left center, #242526 52%, transparent 100%)",
+    "linear-gradient(to right, #242526 27%, transparent 80%)",
+    "radial-gradient(circle, #56585a 2px, transparent 2.5px)",
+  ].join(", "),
+  backgroundSize: "100% 100%, 100% 100%, 24px 24px",
+  backgroundPosition: "center",
+};
+
 const DocsCard = (props: OgCardProps) => {
   const { file, getIcon } = props;
   const icon = getIcon(file);
-  const artworkSize = iconSize(file);
+  const key = getOgIconName(file);
   const isPacks = file === "Packs";
   const title = isPacks
     ? t("page.packs.website_title")
-    : t(`files.${getOgIconName(file)}`, { defaultValue: file });
-  const lines = getTitleLines(title);
-  const longest = Math.max(...lines.map((line) => line.length));
-  const size = Math.min(
-    lines.length > 1 ? 108 : 144,
-    Math.floor((icon ? 1160 : 1720) / longest),
-  );
+    : t(`files.${key}`, { defaultValue: file });
+  const heading = title.includes(" and ")
+    ? title.replace(" and ", "\nand ")
+    : title.replace(" ", "\n");
+
   return (
-    <div tw="flex relative w-full h-full">
+    <div
+      tw="flex items-center w-full h-full pl-18"
+      style={icon ? dotPattern : undefined}
+    >
+      <div tw="flex flex-1 min-w-0 flex-col h-full pt-18 pb-28">
+        <div tw="flex items-baseline text-[42px] font-semibold">
+          bedrock.dev
+          {file !== "404" && (
+            <div tw="flex text-gray-400">
+              <span tw="ml-[14px] mr-3">/</span>
+              <span>
+                {isPacks
+                  ? t("component.header.packs_link")
+                  : t("component.header.docs_link")}
+              </span>
+            </div>
+          )}
+        </div>
+        <div tw="flex flex-1 flex-col justify-center">
+          <div
+            tw={`w-full font-bold tracking-tighter leading-none ${heading.includes("\n") ? "text-[108px]" : "text-[144px]"}`}
+            style={{ textFit: "shrink", whiteSpace: "pre" }}
+          >
+            {heading}
+          </div>
+        </div>
+        <div tw="flex items-center h-14 text-4xl font-semibold">
+          <Version {...props} />
+        </div>
+      </div>
       {icon && (
-        <div
-          tw="absolute right-0 top-[3px] h-[624px]"
-          style={{
-            width: "100%",
-            backgroundImage: [
-              "radial-gradient(ellipse 790px 340px at left center, #242526 52%, transparent 100%)",
-              "linear-gradient(to right, #242526 27%, transparent 80%)",
-              "radial-gradient(circle, #56585a 2px, transparent 2.5px)",
-            ].join(", "),
-            backgroundSize: "100% 100%, 100% 100%, 24px 24px",
-          }}
-        >
+        <div tw="flex items-center justify-center shrink-0 w-[45%]">
           <img
             src={icon}
-            width={artworkSize}
-            height={artworkSize}
-            style={{
-              position: "absolute",
-              right: 256 - artworkSize / 2,
-              top: 312 - artworkSize / 2,
-              objectFit: "contain",
-            }}
+            tw={`object-contain ${paddedIcons.has(key) ? "size-120" : "size-96"}`}
             alt=""
           />
         </div>
       )}
-      <div tw="absolute left-[74px] top-[74px] flex items-baseline text-[43px] font-semibold">
-        bedrock.dev
-        {file !== "404" && (
-          <div tw="flex text-gray-400">
-            <span tw="ml-[14px] mr-3">/</span>
-            <span>
-              {isPacks
-                ? t("component.header.packs_link")
-                : t("component.header.docs_link")}
-            </span>
-          </div>
-        )}
-      </div>
-      <div
-        tw="absolute left-[67px] top-[145px] flex flex-col justify-center h-[302px] font-bold"
-        style={{
-          width: icon ? 668 : 1066,
-          fontSize: size,
-          letterSpacing: -size * 0.045,
-          lineHeight: 1.02,
-        }}
-      >
-        {lines.map((line, i) => (
-          <div key={i}>{line}</div>
-        ))}
-      </div>
-      <div tw="absolute left-[74px] top-[461px] flex text-[35px] font-semibold">
-        <Version {...props} />
-      </div>
     </div>
   );
 };
