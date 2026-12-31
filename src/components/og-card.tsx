@@ -1,16 +1,47 @@
 import { t } from "@lib/i18n";
-import { getOgIconName } from "@lib/og-image";
 import { Tag } from "@lib/types";
 
-import { getIcon } from "./icons";
-
-export type PageCardProps = {
+type OgCardProps = {
   file: string;
   taggedVersion: string | null;
   version: string | null;
 };
 
-const Version = ({ file, taggedVersion, version }: PageCardProps) => {
+const horizonRows = Array.from({ length: 9 }, (_, row) => {
+  const spacing = 20 + row * 2.6;
+  const radius = 1.55 + row * 0.15;
+  return {
+    top: row * (10 + 0.95 * row),
+    opacity: 0.045 + row * 0.057,
+    backgroundImage: `radial-gradient(circle, #65696e ${radius}px, transparent ${radius + 0.5}px)`,
+    backgroundSize: `${spacing}px 100%`,
+    backgroundPosition: "center",
+  };
+});
+
+const DotHorizon = () => (
+  <div tw="absolute bottom-0 w-full h-[159px]">
+    {horizonRows.map((style) => (
+      <div key={style.top} tw="absolute w-full h-2" style={style} />
+    ))}
+  </div>
+);
+
+const HomeCard = () => (
+  <div tw="relative flex flex-col items-center justify-center w-full h-full">
+    <DotHorizon />
+    <div tw="flex flex-col items-center pb-3">
+      <div tw="font-bold tracking-tighter leading-none text-[160px]">
+        bedrock.dev
+      </div>
+      <div tw="text-gray-300 font-semibold text-[40px] mt-7">
+        {t("page.home.subtitle")}
+      </div>
+    </div>
+  </div>
+);
+
+const Version = ({ file, taggedVersion, version }: OgCardProps) => {
   if (!version)
     return (
       <div tw="text-gray-300">
@@ -43,6 +74,12 @@ const Version = ({ file, taggedVersion, version }: PageCardProps) => {
   );
 };
 
+const icons = import.meta.glob<string>("/assets/og/*.png", {
+  eager: true,
+  query: "?inline",
+  import: "default",
+});
+
 const paddedIcons = new Set(["404", "particles", "scripting", "water"]);
 
 const dotPattern = {
@@ -55,10 +92,10 @@ const dotPattern = {
   backgroundPosition: "center",
 };
 
-export const PageCard = (props: PageCardProps) => {
+const PageCard = (props: OgCardProps) => {
   const { file } = props;
-  const icon = getIcon(file);
-  const key = getOgIconName(file);
+  const key = file.toLowerCase().replaceAll(" ", "_");
+  const icon = icons[`/assets/og/${key}.png`];
   const isPacks = file === "Packs";
   const title = isPacks
     ? t("page.packs.website_title")
@@ -110,3 +147,12 @@ export const PageCard = (props: PageCardProps) => {
     </div>
   );
 };
+
+export const OgCard = (props: OgCardProps) => (
+  <div
+    tw="flex w-full h-full text-white"
+    style={{ fontFamily: "Inter", backgroundColor: "#242526" }}
+  >
+    {props.file ? <PageCard {...props} /> : <HomeCard />}
+  </div>
+);

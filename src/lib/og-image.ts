@@ -18,7 +18,3 @@ export function getOgImageUrl(params?: {
 
   return url.href;
 }
-
-export function getOgIconName(file: string) {
-  return file.toLowerCase().replaceAll(" ", "_");
-}
