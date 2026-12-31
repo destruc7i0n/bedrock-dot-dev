@@ -2,43 +2,15 @@ import { t } from "@lib/i18n";
 import { getOgIconName } from "@lib/og-image";
 import { Tag } from "@lib/types";
 
-export type OgCardProps = {
+import { getIcon } from "./icons";
+
+export type PageCardProps = {
   file: string;
   taggedVersion: string | null;
   version: string | null;
-  getIcon: (name: string) => string | undefined;
 };
 
-const homeIcons = [
-  ["Recipes", "w-40 opacity-80"],
-  ["Biomes", "w-48 opacity-95"],
-  ["Home", "w-56"],
-  ["Blocks", "w-48 opacity-95"],
-  ["Item", "w-40 opacity-80"],
-] as const;
-
-const HomeCard = ({ getIcon }: OgCardProps) => (
-  <div tw="flex flex-col items-center justify-center w-full h-full">
-    <div tw="flex items-center justify-center">
-      {homeIcons.map(([name, style]) => {
-        const icon = getIcon(name);
-        return (
-          icon && (
-            <div key={name} tw="flex items-center justify-center w-52">
-              <img src={icon} tw={style} alt="" />
-            </div>
-          )
-        );
-      })}
-    </div>
-    <div tw="mt-6 text-[140px] tracking-tighter font-bold">bedrock.dev</div>
-    <div tw="text-[40px] font-semibold text-gray-300">
-      {t("page.home.subtitle")}
-    </div>
-  </div>
-);
-
-const Version = ({ file, taggedVersion, version }: OgCardProps) => {
+const Version = ({ file, taggedVersion, version }: PageCardProps) => {
   if (!version)
     return (
       <div tw="text-gray-300">
@@ -83,8 +55,8 @@ const dotPattern = {
   backgroundPosition: "center",
 };
 
-const DocsCard = (props: OgCardProps) => {
-  const { file, getIcon } = props;
+export const PageCard = (props: PageCardProps) => {
+  const { file } = props;
   const icon = getIcon(file);
   const key = getOgIconName(file);
   const isPacks = file === "Packs";
@@ -138,12 +110,3 @@ const DocsCard = (props: OgCardProps) => {
     </div>
   );
 };
-
-export const OgCard = (props: OgCardProps) => (
-  <div
-    tw="flex w-full h-full text-white"
-    style={{ fontFamily: "Inter", backgroundColor: "#242526" }}
-  >
-    {props.file ? <DocsCard {...props} /> : <HomeCard {...props} />}
-  </div>
-);

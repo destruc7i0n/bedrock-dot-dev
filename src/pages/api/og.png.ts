@@ -7,21 +7,11 @@ import { ImageResponse } from "takumi-js/response";
 import { OgCard } from "@components/og-card";
 
 import { Locale } from "@lib/i18n";
-import { getOgIconName } from "@lib/og-image";
 import { getTags } from "@lib/tags";
 import { Tag } from "@lib/types";
 import { isVersion } from "@lib/versions/helpers";
 
 export const prerender = false;
-
-const icons = import.meta.glob<string>("/assets/og/*.png", {
-  eager: true,
-  query: "?inline",
-  import: "default",
-});
-
-const getIcon = (file: string): string | undefined =>
-  icons[`/assets/og/${getOgIconName(file)}.png`];
 
 const SIZE = { width: 1200, height: 630 };
 
@@ -97,7 +87,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     if (!resolved) return new Response("Invalid version", { status: 400 });
 
     const renderer = await getRenderer(url);
-    const image = new ImageResponse(OgCard({ file, getIcon, ...resolved }), {
+    const image = new ImageResponse(OgCard({ file, ...resolved }), {
       ...SIZE,
       renderer,
       headers: { "cache-control": OG_CACHE_CONTROL },
