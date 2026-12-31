@@ -8,14 +8,11 @@ export type PageCardProps = {
 };
 
 const Version = ({ file, taggedVersion, version }: PageCardProps) => {
+  if (file === "404") return null;
   if (!version)
     return (
       <div tw="text-gray-300">
-        {file === "404"
-          ? t("page.not_found.message")
-          : file === "Packs"
-            ? t("page.packs.title")
-            : t("page.docs.og_subtitle")}
+        {file === "Packs" ? t("page.packs.title") : t("page.docs.og_subtitle")}
       </div>
     );
   if (!taggedVersion) return <div tw="text-gray-300">{version}</div>;
