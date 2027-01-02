@@ -31,8 +31,14 @@ export async function openBrowser() {
     count: (selector: string, count: number) =>
       run(
         async ({ selector, count }) => {
-          while (document.querySelectorAll(selector).length !== count)
+          const end = performance.now() + 4000;
+          for (;;) {
+            const found = document.querySelectorAll(selector).length;
+            if (found === count) return;
+            if (performance.now() > end)
+              throw new Error(`Expected ${count} ${selector}, found ${found}`);
             await new Promise(requestAnimationFrame);
+          }
         },
         { selector, count },
       ),

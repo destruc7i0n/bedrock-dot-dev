@@ -15,12 +15,17 @@ interface Props {
   field?: boolean;
 }
 
-const Type: FunctionComponent<ModuleNode> = ({ type, typeTarget }) => {
+const Type: FunctionComponent<ModuleNode> = ({
+  type,
+  typeTarget,
+  inlineType,
+}) => {
   if (!typeTarget?.id) return <code>{type}</code>;
   return (
     <code>
       <a
         className="module-type-link"
+        data-inline-type={inlineType}
         href={hashOf(typeTarget.id)}
         data-astro-reload=""
       >
@@ -30,8 +35,18 @@ const Type: FunctionComponent<ModuleNode> = ({ type, typeTarget }) => {
   );
 };
 
+const Default: FunctionComponent<{ value: string }> = ({ value }) => {
+  const object = value.startsWith("{") && value.endsWith("}") && value !== "{}";
+  return (
+    <code className={object ? "module-object-default" : undefined}>
+      {value}
+    </code>
+  );
+};
+
 const Metadata: FunctionComponent<Props> = ({ node, columns = [], field }) => {
-  if (!node.type && node.default === undefined) return null;
+  const value = node.default ?? node.fieldDefault;
+  if (!node.type && value === undefined) return null;
   const type = columnLabel(columns, "type");
   const hidden = field && type === columnLabels.type;
   return (
@@ -42,9 +57,9 @@ const Metadata: FunctionComponent<Props> = ({ node, columns = [], field }) => {
           <Type {...node} />
         </span>
       )}
-      {node.default !== undefined && (
+      {value !== undefined && (
         <span>
-          {columnLabel(columns, "default")} <code>{node.default}</code>
+          {columnLabel(columns, "default")} <Default value={value} />
         </span>
       )}
     </div>

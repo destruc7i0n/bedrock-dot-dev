@@ -33,10 +33,48 @@ module-article > [role="status"]:not(.sr-only, :empty) {
 }
 
 module-article .docs-content {
-  @apply max-w-304 overflow-x-clip wrap-break-word;
+  --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black'%3E%3Cpath fill-rule='evenodd' d='M8.914 6.025a.75.75 0 0 1 1.06 0 3.5 3.5 0 0 1 0 4.95l-2 2a3.5 3.5 0 0 1-5.396-4.402.75.75 0 0 1 1.251.827 2 2 0 0 0 3.085 2.514l2-2a2 2 0 0 0 0-2.828.75.75 0 0 1 0-1.06Z' clip-rule='evenodd'/%3E%3Cpath fill-rule='evenodd' d='M7.086 9.975a.75.75 0 0 1-1.06 0 3.5 3.5 0 0 1 0-4.95l2-2a3.5 3.5 0 0 1 5.396 4.402.75.75 0 0 1-1.251-.827 2 2 0 0 0-3.085-2.514l-2 2a2 2 0 0 0 0 2.828.75.75 0 0 1 0 1.06Z' clip-rule='evenodd'/%3E%3C/svg%3E");
+  --gutter: 1.625rem;
+  @apply -ms-(--gutter) max-w-[calc(76rem_+_var(--gutter))] ps-(--gutter) wrap-break-word;
+  @variant max-lg {
+    --gutter: 0rem;
+  }
+  @apply overflow-x-clip;
 
-  :is(h1, h2, h3, h4, h5, h6, tr):target {
+  tr:target,
+  :target > .module-label {
+    border-radius: 0.125rem;
     @apply bg-blue-50 dark:bg-blue-950;
+  }
+
+  /* Gives the icon a hit area outside the text without advancing the line. */
+  :is(h1, h2, h3, h4, h5, h6)[id] {
+    @apply pe-6;
+
+    > .hash-link {
+      margin-inline: 0 -1.5rem;
+      @apply relative inline-block h-4 w-6 -translate-y-px -indent-[9999px] align-middle text-[length:inherit] whitespace-nowrap;
+
+      &::after {
+        content: "";
+        mask: var(--link-icon) center / 1em no-repeat;
+        @apply absolute inset-x-0 -inset-y-1 bg-current;
+      }
+    }
+  }
+
+  :is(summary, type-inspector > .module-component)
+    > :is(h2, h3, h4, h5, h6)[id] {
+    @apply flex min-w-0 items-center;
+    .module-label {
+      @apply truncate;
+      @variant print {
+        @apply overflow-visible whitespace-normal;
+      }
+    }
+    > .hash-link {
+      @apply flex-none;
+    }
   }
 
   /* Transparent rather than hidden, so that it can take keyboard focus. */
@@ -66,8 +104,7 @@ module-article .docs-content .module-doc {
     .module-example,
     .module-examples,
     .module-meta,
-    .module-facts,
-    .module-disclosure > summary
+    .module-facts
   ) {
     @apply max-w-[min(100%,46rem)];
   }
@@ -173,6 +210,16 @@ module-article .docs-content .module-doc {
     }
   }
 
+  .module-meta details {
+    @apply min-w-0;
+    summary {
+      @apply cursor-pointer text-blue-700 dark:text-blue-300;
+    }
+    code {
+      @apply m-0 mt-1 block whitespace-pre-wrap;
+    }
+  }
+
   .module-facts {
     @apply my-2 flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] leading-5 text-gray-600 dark:text-gray-400;
 
@@ -191,20 +238,102 @@ module-article .docs-content .module-doc {
     @apply rotate-225 align-middle;
   }
 
-  .module-type-preview {
-    @apply my-3 border-l-2 border-blue-300 pl-4 dark:border-blue-700;
+  type-inspector {
+    @apply @container my-2 block min-w-0 scroll-mt-16 rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm dark:border-dark-gray-700 dark:bg-dark-gray-975;
 
-    > .module-field {
-      @apply ml-0;
+    type-breadcrumbs {
+      @apply sticky top-12 z-10 -mx-4 -mt-3 flex items-center gap-2 rounded-t-md bg-gray-50 px-4 py-3 text-sm text-blue-700 dark:bg-dark-gray-975 dark:text-blue-300;
+
+      nav,
+      ol {
+        @apply m-0 flex min-w-0 items-center gap-2 p-0 text-xs;
+      }
+
+      nav {
+        @apply flex-1;
+      }
+
+      nav > ol {
+        @apply overflow-hidden py-1;
+      }
+
+      nav > ol > li {
+        @apply shrink-0 whitespace-nowrap;
+      }
+
+      nav > ol > li:only-child {
+        @apply block truncate;
+      }
+
+      details {
+        @apply shrink-0;
+        summary {
+          @apply cursor-pointer list-none rounded-sm px-2 py-1 text-base leading-5 hover:bg-gray-200 dark:hover:bg-dark-gray-800;
+        }
+        summary::-webkit-details-marker {
+          @apply hidden;
+        }
+        ol {
+          @apply absolute inset-x-2 top-full block max-h-56 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-md dark:border-dark-gray-700 dark:bg-dark-gray-900;
+        }
+        li button {
+          @apply w-full px-3 py-2;
+        }
+      }
+
+      ol {
+        @apply list-none font-mono;
+      }
+
+      li {
+        @apply flex min-w-0 items-center gap-2;
+      }
+
+      nav > ol > li + li::before {
+        content: "›";
+        @apply text-base text-gray-400;
+      }
+
+      [aria-current] {
+        @apply font-semibold text-gray-700 dark:text-gray-200;
+      }
+
+      button {
+        @apply cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500;
+      }
+
+      li button {
+        @apply min-w-0 text-left hover:underline;
+      }
+
+      > button {
+        @apply -my-1 -mr-1 ml-auto size-8 shrink-0 text-xl text-gray-600 no-underline hover:bg-gray-200 hover:text-gray-950 dark:text-gray-300 dark:hover:bg-dark-gray-800 dark:hover:text-white;
+      }
     }
-    > a {
-      @apply font-mono font-semibold text-blue-700 dark:text-blue-300;
+
+    > .module-component {
+      @apply mt-1 border-0 pt-0;
+
+      > h3 {
+        @apply mt-0 text-base;
+      }
     }
   }
 
-  .value-picker {
-    @apply w-full min-w-0;
+  @variant print {
+    type-inspector type-breadcrumbs {
+      @apply hidden;
+    }
+    .module-type-library[hidden] {
+      @apply block!;
+    }
+  }
 
+  module-values {
+    @apply block w-full min-w-0;
+  }
+
+  .value-picker {
     > summary {
       @apply w-fit cursor-pointer font-medium text-blue-700 dark:text-blue-300;
     }
@@ -225,8 +354,29 @@ module-article .docs-content .module-doc {
   .module-disclosure {
     @apply mt-8;
 
+    &[open] > summary::after {
+      @apply rotate-45;
+    }
+
     > summary {
-      @apply flex items-center gap-4 rounded-sm py-1 pr-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100;
+      @apply relative -ms-(--gutter) flex min-h-11 items-center rounded-sm py-1 ps-(--gutter) pr-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100;
+
+      &::after {
+        @apply absolute start-2 -rotate-45;
+      }
+
+      @variant max-lg {
+        @apply pe-8;
+
+        &::after {
+          inset-inline-start: auto;
+          @apply end-3;
+        }
+      }
+
+      &:hover .hash-link {
+        @apply opacity-100;
+      }
 
       &:focus-visible {
         @apply outline-2 -outline-offset-2 outline-blue-500;
@@ -270,7 +420,7 @@ module-article .docs-content .module-doc {
       }
 
       > :is(h2, h3, h4, h5, h6) {
-        @apply col-1 mr-2.5;
+        @apply col-1;
       }
 
       > .module-meta {

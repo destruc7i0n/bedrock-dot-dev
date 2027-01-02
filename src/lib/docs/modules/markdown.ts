@@ -170,7 +170,8 @@ export function renderModuleMarkdown({
 
   function metadata(node: ModuleNode, columns: ModuleColumn[] = []) {
     const values = (["type", "default"] as const).flatMap((key) => {
-      const value = node[key];
+      const value =
+        key === "default" ? (node.default ?? node.fieldDefault) : node.type;
       if (value === undefined || (key === "type" && !value)) return [];
       const label = columnLabel(columns, key);
       const target = key === "type" && node.typeTarget?.id;

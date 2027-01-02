@@ -398,11 +398,26 @@ test("lets readers close components, but not groups or single fields", () => {
     },
     { name: "Prose", description: ["Text."] },
     { ...part("Registry", "row"), table_name_title: "Tag" },
+    {
+      name: "Goals",
+      nodes: [
+        { name: "minecraft:behavior.barter", description: ["Barters."] },
+        part("minecraft:behavior.beg", "items"),
+        { name: "minecraft:behavior.empty" },
+      ],
+    },
   ]);
   const names = byClass("module-disclosure", page).map((details) =>
     DomUtils.textContent(details.children[0]),
   );
-  expect(names).toEqual(["dial#", "lever#", "switch#", "area_attack#"]);
+  expect(names).toEqual([
+    "dial#",
+    "lever#",
+    "switch#",
+    "area_attack#",
+    "minecraft:behavior.barter#",
+    "minecraft:behavior.beg#",
+  ]);
 });
 
 test("chooses layouts from the data, not from names", () => {
@@ -743,4 +758,26 @@ test("shows inline code in table names without nesting it", () => {
   ]).slice(0, names.length);
   expect(linked.map(text)).toEqual(simple.map((cell) => text(cell) + "#"));
   expect(linked.map(codes)).toEqual(simple.map(codes));
+});
+
+test("links only unambiguous schema objects and the page's own filter guide", () => {
+  const shape = { name: "Box", description: ["Shape."] };
+  const doc = [
+    { name: "Filters", description: ["Test criteria."] },
+    {
+      name: "Usage",
+      nodes_as_table: true,
+      nodes: [
+        { name: "target", type: "Minecraft Filter" },
+        { name: "box", type: "Object of type Box" },
+      ],
+    },
+  ];
+  const links = (nodes: DocNode[]) =>
+    byClass(
+      "module-type-link",
+      render([...doc, { name: "Schema", nodes }]).page,
+    ).map((a) => a.attribs.href);
+  expect(links([shape])).toEqual(["#module.Filters", "#module.Schema.Box"]);
+  expect(links([shape, shape])).toEqual(["#module.Filters"]);
 });

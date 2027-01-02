@@ -42,7 +42,7 @@ const isLink = (node: Element) =>
 const inlineTags = new Set(["a", "code", "strong", "em"]);
 const groupTags = new Set([
   ...["div", "section", "ul", "ol", "li", "p", "span"],
-  ...["details", "summary"],
+  ...["details", "summary", "module-values"],
 ]);
 
 export function collapse(text: string) {
@@ -282,7 +282,8 @@ export function checkOutput(
 
   function metadata(node: ModuleNode, columns: ModuleColumn[], owner: Owner) {
     const items = (["type", "default"] as const).flatMap((key) => {
-      const value = node[key];
+      const value =
+        key === "default" ? (node.default ?? node.fieldDefault) : node.type;
       if (value === undefined || (key === "type" && !value)) return [];
       const label = columnLabel(columns, key);
       return collapse(`${plain(label)}${markdown ? ":" : ""} ${value}`);

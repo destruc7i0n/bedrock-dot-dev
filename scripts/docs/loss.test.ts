@@ -32,3 +32,20 @@ test("samples keep their exact text and links their address", () => {
   expect(keepsAll(before.samples, after.samples)).toBe(false);
   expect(keepsAll(before.links, after.links)).toBe(false);
 });
+
+test("upgrading an inline list preserves adjacent facts and every value", () => {
+  const before =
+    "<span>From JSON schema</span><span>Allowed values <code>x</code><code>y</code></span>";
+  const after =
+    "<span>From JSON schema</span><module-values>Allowed values <code>x</code><code>y</code></module-values>";
+  expect(keepsText(before, after)).toBe(true);
+  expect(keepsText(before, after.replace("<code>y</code>", ""))).toBe(false);
+});
+
+test("a related type cannot merge into a preceding numeric constraint", () => {
+  const facts = (max: string, extra = "") =>
+    `<div class="module-facts"><span>Maximum <code>${max}</code></span>${extra}</div>`;
+  const link = '<span><a href="#other">Other</a></span>';
+  expect(keepsText(facts("1e+38"), facts("1e+38", link))).toBe(true);
+  expect(keepsText(facts("1e+38"), facts("1e+39", link))).toBe(false);
+});

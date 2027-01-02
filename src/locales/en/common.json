@@ -45,7 +45,9 @@
     "example": {
       "copy": "Copy",
       "copied": "Copied",
-      "selected": "Selected"
+      "selected": "Selected",
+      "filter": "Filter values",
+      "no_matches": "No matches"
     },
     "search": {
       "title": "Search"
