@@ -225,12 +225,12 @@ module-doc .docs-content .module-page {
     @apply relative rounded-sm [--chip:var(--color-gray-200)] dark:[--chip:var(--color-dark-gray-800)];
 
     &:is(.copied, :focus-visible, :hover) {
-      @apply z-1 -me-[1.05em] bg-(--chip) pe-[1.05em] ring-2 ring-(--chip);
+      @apply z-1 -me-[1.05em] bg-(--chip) pe-[1.05em] ring-2 ring-(--chip) transition-[background-color,box-shadow] duration-150;
 
       &::after {
         content: "";
         mask: var(--copy-icon) right / 0.85em no-repeat;
-        @apply pointer-events-none absolute right-0 bottom-0 h-[1.35em] w-[1.05em] bg-current;
+        @apply pointer-events-none absolute right-0 bottom-0 h-[1.35em] w-[1.05em] bg-current transition-opacity duration-150 starting:opacity-0;
       }
 
       /* The chip covers the link to the field. */
@@ -244,7 +244,7 @@ module-doc .docs-content .module-page {
      the text or wrapping a long name. The whole row opens it, so the link
      stays put on the way there. */
   .module-entry > * > [role="button"] {
-    @apply me-0 pe-[0.3em] transition-[margin,padding] duration-150 motion-reduce:transition-none;
+    @apply me-0 pe-[0.3em] transition-[margin,padding,background-color,box-shadow] duration-150 motion-reduce:transition-none;
 
     &::after {
       content: "";
