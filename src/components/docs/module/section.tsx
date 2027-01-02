@@ -28,7 +28,7 @@ const Section: FunctionComponent<Props> = ({
   if (!node.name || node.id === undefined) return body;
   const heading = <Heading node={node} />;
   return (
-    <section className={className}>
+    <section className={node.typeLibrary ? "module-type-library" : className}>
       {node.component ? (
         <details open className="module-disclosure">
           <summary>{heading}</summary>

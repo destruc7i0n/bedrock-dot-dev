@@ -1,7 +1,16 @@
 import { Parser } from "htmlparser2";
 
 const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
-const INLINE = new Set(["a", "b", "code", "em", "i", "span", "strong"]);
+const INLINE = new Set([
+  "a",
+  "b",
+  "code",
+  "em",
+  "i",
+  "module-values",
+  "span",
+  "strong",
+]);
 
 // Whitespace can change without losing anything. A name like minecraft:stone or
 // a number like -1.5 is one word, so that a part of another cannot replace it.
@@ -16,9 +25,11 @@ export function inspect(html: string) {
   let code: string | undefined;
   let text = "";
   let textareas = 0;
+  let factDepth = 0;
   new Parser({
     onopentag(name, attrs) {
-      if (!INLINE.has(name)) text += " ";
+      if (factDepth === 1 || !INLINE.has(name)) text += " ";
+      if (factDepth || attrs.class === "module-facts") factDepth++;
       if (attrs.id) targets.add(attrs.id);
       if (
         attrs.id &&
@@ -34,6 +45,7 @@ export function inspect(html: string) {
       else text += value;
     },
     onclosetag(name) {
+      if (factDepth) factDepth--;
       if (!INLINE.has(name)) text += " ";
       if (name === "pre" && code !== undefined) {
         samples.push(code);

@@ -30,7 +30,9 @@ export const Heading: FunctionComponent<{ node: ModuleNode }> = ({ node }) => {
   if (id === undefined) return <Tag>{text}</Tag>;
   return (
     <Tag id={id}>
-      {text}
+      <span className="module-label" title={name}>
+        {text}
+      </span>
       <a
         href={hashOf(id)}
         className="hash-link"

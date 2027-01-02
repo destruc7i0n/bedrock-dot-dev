@@ -14,6 +14,29 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(() => browser[Symbol.asyncDispose]());
 
+// Marks the first match and brings it into view, so a test can use any type or
+// list on the page instead of one that a release may remove.
+async function mark(selector: string) {
+  await browser.run(async (selector) => {
+    const element = document.querySelector<HTMLElement>(selector)!;
+    let details = element.closest("details");
+    while (details) {
+      details.open = true;
+      details = details.parentElement!.closest("details");
+    }
+    element.scrollIntoView({ block: "center" });
+    // A click would miss an element that is still moving.
+    for (let still = 0, top = NaN; still < 5;) {
+      await new Promise(requestAnimationFrame);
+      const next = element.getBoundingClientRect().top;
+      still = next === top ? still + 1 : 0;
+      top = next;
+    }
+    element.dataset.test = "";
+  }, selector);
+  return "[data-test]";
+}
+
 for (const [tag, [major, minor]] of Object.entries(
   await getTags(Locale.English),
 ))
@@ -39,3 +62,26 @@ for (const [tag, [major, minor]] of Object.entries(
     }
     expect(wide).toEqual([]);
   }, 60_000);
+
+test("a list of values can be filtered", async () => {
+  const { open, view, run, count } = browser;
+  await open("beta/Entities");
+  await view.click((await mark("module-values")) + " summary");
+  await count(".value-list", 1);
+  const last = await run(
+    () => document.querySelector(".value-list > :last-child")!.textContent!,
+  );
+  await view.click("input[type=search]");
+  await view.type(last.toUpperCase());
+  const matches = await run(() =>
+    Array.from(
+      document.querySelectorAll(".value-list > *"),
+      (e) => e.textContent!,
+    ),
+  );
+  expect(matches).toContain(last);
+  expect(matches.filter((value) => !value.includes(last))).toEqual([]);
+  await view.press("Escape");
+  await view.press("Escape");
+  await count(".value-list", 0);
+});

@@ -25,8 +25,13 @@ export interface ModuleNode extends Omit<DocNode, "nodes" | "examples"> {
   component?: boolean;
   columns?: ModuleColumn[];
   fromSchema?: boolean;
+  // From the schema, not the docs.
+  fieldDefault?: string;
   typeTarget?: ModuleNode;
+  relatedTypes?: ModuleNode[];
+  typeLibrary?: boolean;
   schemaTitle?: string;
+  inlineType?: string;
   facts?: ModuleFact[];
 }
 
@@ -180,13 +185,7 @@ export function createOutline(name: string, nodes: DocNode[]): Outline {
       if (!child.name?.trim()) return convert(child, level, nested);
       const below = getChildLevel(level);
       if (layout === "table") return convert(child, level, nested);
-      const section = { level: below, ...convert(child, below, nested) };
-      const defined =
-        layout === "definitions"
-          ? hasContent(section)
-          : !layout && ownsProperties(section);
-      if (defined && !inSection) section.component = true;
-      return section;
+      return { level: below, ...convert(child, below, nested) };
     });
     return result;
   }
@@ -227,11 +226,27 @@ export function createModel(
   }: Archive,
 ): ModuleDocument {
   const used = new Set(reserved);
+  const localTypes = new Map<string, ModuleNode | undefined>();
+  const references = new Map<ModuleNode, string>();
+  function register(name: string, node: ModuleNode) {
+    localTypes.set(name, localTypes.has(name) ? undefined : node);
+  }
 
   // New targets are named by their owner, never by the layout or the entries
   // around them, so they survive changes elsewhere in the list.
-  function assign(owner: ModuleNode, scope: string, level: number) {
-    for (const node of owner.nodes ?? []) {
+  function assign(
+    owner: ModuleNode,
+    scope: string,
+    level: number,
+    nested = false,
+  ) {
+    const children = owner.nodes ?? [];
+    const identifiers =
+      !nested &&
+      !owner.layout &&
+      children.some(ownsProperties) &&
+      children.every((child) => !child.name || /^[\w.-]+:\S/.test(child.name));
+    for (const node of children) {
       const name = node.name?.trim();
       const id = ids.get(node);
       if (id !== undefined) {
@@ -244,13 +259,64 @@ export function createModel(
           hasDetails(node))
       )
         node.id = allocateId(used, `${scope}.${name}`);
-      assign(node, node.id ?? scope, node.level ?? level);
+      if (node.fieldDefault !== undefined) {
+        const column = owner.columns?.find((c) => c.key === "default");
+        // Some modules repurpose the default column for other information.
+        if (column && column.label !== columnLabels.default)
+          delete node.fieldDefault;
+      }
+      if (node.level && node.id && name && hasContent(node)) {
+        if (owner.name === "Schema" || owner.name === "Feature rule schema")
+          register(name, node);
+        if (name === "Filters" && roots.includes(node))
+          register("Minecraft Filter", node);
+      }
+      if (node.level && node.type && !node.typeTarget) {
+        const type =
+          node.type === "Minecraft Filter"
+            ? node.type
+            : node.type.match(/^Object of type (.+)$/)?.[1];
+        if (type) references.set(node, type);
+      }
+      if (!nested && name && node !== page) {
+        const definition = owner.layout === "definitions" || identifiers;
+        if (
+          definition ? hasContent(node) : !owner.layout && ownsProperties(node)
+        )
+          node.component = true;
+      }
+      assign(
+        node,
+        node.id ?? scope,
+        node.level ?? level,
+        nested || !!owner.layout || !!node.component,
+      );
     }
   }
   // Without an owner, a name like "version" could match an ID elsewhere on the
   // site's pages.
   const sections = [...roots, ...supplements];
   assign({ nodes: sections }, "module", 1);
+  for (const [node, type] of references) {
+    const target = localTypes.get(type);
+    if (target && target !== node) node.typeTarget = target;
+  }
+  for (const group of supplements) {
+    if (!group.typeLibrary) continue;
+    for (const node of group.nodes ?? []) {
+      const related = node.relatedTypes ?? [];
+      const filters = localTypes.get("Minecraft Filter");
+      if (filters && node.name === "Filter Group") related.push(filters);
+      for (const other of related) {
+        if (other.name && other.id)
+          (node.facts ??= []).push({
+            label: other.name,
+            target: other.id,
+            values: [],
+          });
+      }
+    }
+  }
   if (supplements.length) page.nodes = [...(page.nodes ?? []), ...supplements];
 
   const [generatedTitle = "", name] =
@@ -278,13 +344,11 @@ function addSections(
 
   const toEntry = ({ id, name }: ModuleNode) => ({ id: id!, title: name! });
   const getSections = (nodes: ModuleNode[]): ModuleNode[] =>
-    nodes.flatMap((node) =>
-      node.name?.trim()
-        ? [node]
-        : node.layout
-          ? []
-          : getSections(node.nodes ?? []),
-    );
+    nodes.flatMap((node) => {
+      if (node.typeLibrary) return [];
+      if (node.name?.trim()) return [node];
+      return node.layout ? [] : getSections(node.nodes ?? []);
+    });
   const result = [...sidebar];
   for (const section of getSections(nodes)) {
     if (ids.has(section)) continue;

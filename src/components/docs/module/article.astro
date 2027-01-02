@@ -15,6 +15,8 @@ const { article } = Astro.props;
   data-copy={t("component.example.copy")}
   data-copied={t("component.example.copied")}
   data-selected={t("component.example.selected")}
+  data-filter={t("component.example.filter")}
+  data-no-matches={t("component.example.no_matches")}
 >
   <div class="docs-content text-gray-900 dark:text-gray-200">
     <ModuleDoc {...article} />
@@ -23,136 +25,5 @@ const { article } = Astro.props;
 </module-article>
 
 <script>
-  import {
-    enableChoices,
-    enableTypes,
-    preventToggleSelection,
-  } from "./controls";
-
-  function openAround(element: Element | null) {
-    let opened = false;
-    let details = element?.closest("details");
-    while (details) {
-      opened ||= !details.open;
-      details.open = true;
-      details = details.parentElement?.closest("details");
-    }
-    return opened;
-  }
-
-  class ModuleArticle extends HTMLElement {
-    private listeners?: AbortController;
-    private closedForPrint: HTMLDetailsElement[] = [];
-    private statusTimer?: ReturnType<typeof setTimeout>;
-
-    connectedCallback() {
-      this.listeners = new AbortController();
-      const { signal } = this.listeners;
-      this.addEventListener("mousedown", preventToggleSelection, { signal });
-      const copy = (text: string, element: HTMLElement) =>
-        void this.copyText(text, element);
-      enableTypes(this, copy);
-      enableChoices(this, copy);
-      const early = { signal, capture: true };
-      document.addEventListener("astro:page-load", this.reveal, early);
-      window.addEventListener("hashchange", this.reveal, early);
-      document.addEventListener("click", this.followLink, early);
-      window.addEventListener("beforeprint", this.expandForPrint, { signal });
-      window.addEventListener("afterprint", this.restoreAfterPrint, { signal });
-      for (const code of this.querySelectorAll<HTMLElement>(".module-inline")) {
-        code.tabIndex = 0;
-        code.setAttribute("role", "button");
-        code.title = this.dataset.copy!;
-      }
-      this.addEventListener("click", this.copySnippet);
-      this.addEventListener("click", this.copyInline);
-      this.addEventListener("keydown", this.copyInline);
-    }
-
-    disconnectedCallback() {
-      this.listeners?.abort();
-    }
-
-    private reveal = () => {
-      let id: string;
-      try {
-        id = decodeURIComponent(location.hash.slice(1));
-      } catch {
-        return false;
-      }
-      if (!id) return false;
-      const target = document.getElementById(id);
-      const opened = this.contains(target) && openAround(target);
-      if (opened) target?.scrollIntoView();
-      const link = document.querySelector(
-        `sidebar-content .sidebar-id[href="#${encodeURIComponent(id)}"]`,
-      );
-      return openAround(link) || opened;
-    };
-
-    // Following a link to the current fragment again fires no hashchange, so
-    // send one if anything was closed. <sidebar-content> then scrolls as usual.
-    private followLink = ({ target }: MouseEvent) => {
-      const link = (target as Element).closest("a");
-      if (link?.hash && link.href === location.href && this.reveal())
-        window.dispatchEvent(new HashChangeEvent("hashchange"));
-    };
-
-    private expandForPrint = () => {
-      const closed = this.querySelectorAll<HTMLDetailsElement>(
-        ".module-disclosure:not([open])",
-      );
-      for (const section of closed) section.open = true;
-      this.closedForPrint.push(...closed);
-    };
-
-    private restoreAfterPrint = () => {
-      for (const section of this.closedForPrint) section.open = false;
-      this.closedForPrint = [];
-    };
-
-    private async copyText(text: string, code: Element, button?: Element) {
-      let copied = true;
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        getSelection()?.selectAllChildren(code);
-        copied = false;
-      }
-      const status = this.querySelector(":scope > [role=status]")!;
-      status.classList.toggle("sr-only", copied && !!button);
-      status.textContent = copied
-        ? this.dataset.copied!
-        : this.dataset.selected!;
-      clearTimeout(this.statusTimer);
-      this.statusTimer = setTimeout(() => (status.textContent = ""), 2000);
-      return copied;
-    }
-
-    private copySnippet = async ({ target }: MouseEvent) => {
-      const button = (target as Element).closest<HTMLElement>(".copy-snippet");
-      const code = button?.closest(".module-example")?.querySelector("code");
-      if (!button || !code) return;
-      if (!(await this.copyText(code.textContent!, code, button))) return;
-      button.classList.add("copied");
-      setTimeout(() => button.classList.remove("copied"), 2000);
-    };
-
-    private copyInline = (event: MouseEvent | KeyboardEvent) => {
-      const code = (event.target as Element).closest(".module-inline");
-      if (!code) return;
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        if (event.repeat) return;
-      } else {
-        const selection = getSelection();
-        if (!selection?.isCollapsed && selection?.containsNode(code, true))
-          return;
-      }
-      void this.copyText(code.textContent!, code);
-    };
-  }
-
-  customElements.define("module-article", ModuleArticle);
+  import "./article";
 </script>
