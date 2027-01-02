@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
@@ -25,6 +25,13 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Cache processed documentation
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/bedrock-docs
+          key: docs-${{ github.run_id }}
+          restore-keys: docs-
 
       - name: Run tests
         run: bun test

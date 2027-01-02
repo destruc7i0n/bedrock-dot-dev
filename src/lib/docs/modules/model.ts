@@ -1,8 +1,13 @@
+import { isDeepStrictEqual } from "node:util";
+
+import { splitLines } from "../text";
 import type { SidebarStructure, SidebarStructureGroup } from "../types";
 import { ModuleError, type DocExample, type DocNode } from "./input";
 
+const columnKeys = ["name", "type", "default", "description"] as const;
+
 export interface ModuleColumn {
-  key: "name" | "type" | "default" | "description";
+  key: (typeof columnKeys)[number];
   label: string;
 }
 
@@ -10,7 +15,33 @@ export interface ModuleFact {
   label: string;
   values: string[];
   target?: string;
+  // The file that each of the values comes from.
+  files?: { root: string; paths: string[] };
+  // What values are allowed, with the numbers between backticks.
+  limit?: boolean;
 }
+
+const withoutSpaces = (text: string) => text.replaceAll(" ", "");
+
+export function defaultBlock(text: string) {
+  if (
+    !(text.length > 24 && text.startsWith("[")) &&
+    !(text.startsWith("{") && text.endsWith("}") && text !== "{}")
+  )
+    return;
+  try {
+    const value = JSON.parse(text);
+    // Avoid changing numeric literals outside JavaScript's precision.
+    if (withoutSpaces(JSON.stringify(value)) === withoutSpaces(text))
+      return JSON.stringify(value, null, 2);
+  } catch {
+    // Lists of bare names aren't JSON.
+  }
+  return text;
+}
+
+export const isPicker = ({ values, target }: ModuleFact) =>
+  target === undefined && values.length > 12;
 
 export interface ModuleExample extends DocExample {
   facts?: ModuleFact[];
@@ -25,22 +56,38 @@ export interface ModuleNode extends Omit<DocNode, "nodes" | "examples"> {
   component?: boolean;
   columns?: ModuleColumn[];
   fromSchema?: boolean;
+  deprecated?: boolean;
   // From the schema, not the docs.
   fieldDefault?: string;
   typeTarget?: ModuleNode;
-  relatedTypes?: ModuleNode[];
+  choices?: ModuleNode[];
+  // Whether this shape has the fields of its owner.
+  hasFields?: boolean;
   typeLibrary?: boolean;
-  schemaTitle?: string;
+  ref?: { name: string; container?: string };
   inlineType?: string;
+  // The array or object that holds the linked type.
+  container?: string;
   facts?: ModuleFact[];
 }
 
-export interface ModuleArticle {
-  page: ModuleNode;
+// Saved pages only keep the ID of a linked type.
+export interface PageNode extends Omit<
+  ModuleNode,
+  "nodes" | "choices" | "typeTarget"
+> {
+  nodes?: PageNode[];
+  choices?: PageNode[];
+  typeTarget?: Pick<ModuleNode, "id">;
+}
+
+export interface ModuleDoc {
+  page: PageNode;
   notices: string[];
 }
 
-export interface ModuleDocument extends ModuleArticle {
+export interface ModuleModel extends ModuleDoc {
+  page: ModuleNode;
   generatedTitle: string;
   sidebar: SidebarStructure;
 }
@@ -59,7 +106,10 @@ export interface TextPart {
 // would pair the wrong lines. Without a bare fence, such a line is literal.
 export function descriptionParts(lines: string[]): TextPart[] {
   const parts: TextPart[] = [];
-  const split = lines.flatMap((value) => value.split(/\r?\n/));
+  // Some of Mojang's lines start with a line break that was escaped twice.
+  const split = lines
+    .flatMap(splitLines)
+    .map((line) => line.replace(/^\s*\\n\s*/, ""));
   if (!split.some((line) => line.trim() === "```"))
     return split.map((text) => ({ kind: "text", text }));
 
@@ -88,7 +138,7 @@ export function inlineParts(line: string): TextPart[] {
     .filter(({ text }) => text);
 }
 
-export const columnLabels: Record<ModuleColumn["key"], string> = {
+const columnLabels: Record<ModuleColumn["key"], string> = {
   name: "Name",
   type: "Type",
   default: "Default Value",
@@ -100,9 +150,57 @@ export const columnLabel = (
   key: ModuleColumn["key"],
 ) => columns.find((column) => column.key === key)?.label ?? columnLabels[key];
 
+// Whether each column has its usual label, or a row shows its own.
+export const showsColumns = (nodes: PageNode[], columns: ModuleColumn[]) =>
+  columns.every(
+    ({ key, label }) =>
+      label.toLowerCase() === columnLabels[key].toLowerCase() ||
+      ((key === "type" || key === "default") &&
+        nodes.some((node) => !node.fromSchema && node[key])),
+  );
+
+// Without a note like "(See JSON Schema since 1.21.100)".
+export const shortName = (name: string) => name.split(" (", 1)[0];
+
+// A linked type and its field can have the same long list of values, so the
+// Markdown only lists them once.
+export function markdownFacts({ facts = [], typeTarget }: ModuleNode) {
+  const { name, facts: shared = [] } = typeTarget ?? {};
+  return facts.map((fact): ModuleFact => {
+    if (!isPicker(fact) || !shared.some((f) => isDeepStrictEqual(f, fact)))
+      return fact;
+    return { label: `${fact.label}: see \`${name}\``, values: [], limit: true };
+  });
+}
+
+export function namedType({ type = "", typeTarget, container }: ModuleNode) {
+  const { name } = typeTarget ?? {};
+  if (!name || type.includes(name)) return;
+  return container ? `${container} of ${name}` : name;
+}
+
+export function fieldColumns(nodes: PageNode[], columns: ModuleColumn[]) {
+  // Nested rows share these columns, so keep them all.
+  const nested = nodes.some((node) => node.typeTarget || node.nodes?.length);
+  return columnKeys
+    .filter(
+      (key) =>
+        nested ||
+        key === "name" ||
+        key === "description" ||
+        columns.some((column) => column.key === key) ||
+        nodes.some((node) =>
+          key === "type"
+            ? node.type
+            : (node.default ?? node.fieldDefault) !== undefined,
+        ),
+    )
+    .map((key) => ({ key, label: columnLabel(columns, key) }));
+}
+
 function getColumns(node: DocNode, rows: DocNode[]): ModuleColumn[] {
   const columns: ModuleColumn[] = [];
-  for (const key of ["name", "type", "default", "description"] as const) {
+  for (const key of columnKeys) {
     const label = node[`table_${key}_title`];
     const used = rows.some(
       (row) =>
@@ -151,13 +249,34 @@ function getLayout(
   return isPropertyList(columns) || nodes.some(hasDetails) ? "fields" : "table";
 }
 
+const typeSections = ["Schema", "Feature rule schema"];
+const typePrefix = "Object of type ";
+
+// The docs, their own section and the schemas each have a name for this type.
+export const filters = {
+  label: "Minecraft Filter",
+  section: "Filters",
+  schema: "Filter Group",
+};
+
 const MAX_LEVEL = 6;
 export const getChildLevel = (level: number) => Math.min(level + 1, MAX_LEVEL);
 
+const namespaceChars = "abcdefghijklmnopqrstuvwxyz0123456789_.-";
+export function namespacePrefix(name: string) {
+  const colon = name.indexOf(":");
+  if (colon < 1 || !name[colon + 1]?.trim()) return "";
+  const namespace = name.slice(0, colon);
+  for (const char of namespace.toLowerCase())
+    if (!namespaceChars.includes(char)) return "";
+  return namespace + ":";
+}
+
 export function isPageName(name = "", page = "") {
-  const [a, b] = [name, page].map((text) =>
-    text.trim().toLowerCase().replace(/s$/, ""),
-  );
+  const [a, b] = [name, page].map((text) => {
+    const lower = text.trim().toLowerCase();
+    return lower.endsWith("s") ? lower.slice(0, -1) : lower;
+  });
   return a !== "" && a === b;
 }
 
@@ -213,6 +332,40 @@ export function allocateId(used: Set<string>, name: string): string {
   return id;
 }
 
+function linkLocalTypes(roots: ModuleNode[], supplements: ModuleNode[]) {
+  const sections = [...roots, ...supplements];
+  const types = new Map<string, ModuleNode | undefined>();
+  function register(node: ModuleNode, name = node.name?.trim()) {
+    if (name && node.level && node.id && hasContent(node))
+      types.set(name, types.has(name) ? undefined : node);
+  }
+  for (const root of roots)
+    if (root.name?.trim() === filters.section) register(root, filters.label);
+  for (const section of sections)
+    visit(section, ({ name = "", nodes = [] }) => {
+      if (typeSections.includes(name)) nodes.forEach((node) => register(node));
+    });
+
+  for (const section of sections)
+    visit(section, (node) => {
+      const { type = "", level, typeTarget } = node;
+      if (!level || typeTarget) return;
+      if (type !== filters.label && !type.startsWith(typePrefix)) return;
+      const target = types.get(type.replace(typePrefix, ""));
+      if (target !== node) node.typeTarget = target;
+    });
+
+  const section = types.get(filters.label);
+  const library = supplements.find(({ typeLibrary }) => typeLibrary);
+  const schema = library?.nodes!.find(({ name }) => name === filters.schema);
+  if (section && schema)
+    (schema.facts ??= []).push({
+      label: section.name!,
+      target: section.id,
+      values: [],
+    });
+}
+
 export function createModel(
   { page, roots }: Outline,
   {
@@ -224,13 +377,8 @@ export function createModel(
     reserved,
     supplements = [],
   }: Archive,
-): ModuleDocument {
+): ModuleModel {
   const used = new Set(reserved);
-  const localTypes = new Map<string, ModuleNode | undefined>();
-  const references = new Map<ModuleNode, string>();
-  function register(name: string, node: ModuleNode) {
-    localTypes.set(name, localTypes.has(name) ? undefined : node);
-  }
 
   // New targets are named by their owner, never by the layout or the entries
   // around them, so they survive changes elsewhere in the list.
@@ -245,7 +393,7 @@ export function createModel(
       !nested &&
       !owner.layout &&
       children.some(ownsProperties) &&
-      children.every((child) => !child.name || /^[\w.-]+:\S/.test(child.name));
+      children.every((child) => !child.name || namespacePrefix(child.name));
     for (const node of children) {
       const name = node.name?.trim();
       const id = ids.get(node);
@@ -264,19 +412,6 @@ export function createModel(
         // Some modules repurpose the default column for other information.
         if (column && column.label !== columnLabels.default)
           delete node.fieldDefault;
-      }
-      if (node.level && node.id && name && hasContent(node)) {
-        if (owner.name === "Schema" || owner.name === "Feature rule schema")
-          register(name, node);
-        if (name === "Filters" && roots.includes(node))
-          register("Minecraft Filter", node);
-      }
-      if (node.level && node.type && !node.typeTarget) {
-        const type =
-          node.type === "Minecraft Filter"
-            ? node.type
-            : node.type.match(/^Object of type (.+)$/)?.[1];
-        if (type) references.set(node, type);
       }
       if (!nested && name && node !== page) {
         const definition = owner.layout === "definitions" || identifiers;
@@ -297,26 +432,7 @@ export function createModel(
   // site's pages.
   const sections = [...roots, ...supplements];
   assign({ nodes: sections }, "module", 1);
-  for (const [node, type] of references) {
-    const target = localTypes.get(type);
-    if (target && target !== node) node.typeTarget = target;
-  }
-  for (const group of supplements) {
-    if (!group.typeLibrary) continue;
-    for (const node of group.nodes ?? []) {
-      const related = node.relatedTypes ?? [];
-      const filters = localTypes.get("Minecraft Filter");
-      if (filters && node.name === "Filter Group") related.push(filters);
-      for (const other of related) {
-        if (other.name && other.id)
-          (node.facts ??= []).push({
-            label: other.name,
-            target: other.id,
-            values: [],
-          });
-      }
-    }
-  }
+  linkLocalTypes(roots, supplements);
   if (supplements.length) page.nodes = [...(page.nodes ?? []), ...supplements];
 
   const [generatedTitle = "", name] =

@@ -1,4 +1,4 @@
-import { DomUtils, parseDocument as parseFragment } from "htmlparser2";
+import { parseDocument as parseFragment } from "htmlparser2";
 
 import { parseDocument, type ParsedDoc } from "./html/parse";
 import { renderDocument, type Format } from "./html/render";
@@ -14,6 +14,7 @@ import { renderModuleMarkdown } from "./modules/markdown";
 import { createModel, createOutline } from "./modules/model";
 import { renderModuleHtml } from "./modules/render";
 import { isComponentPage } from "./paths";
+import { collapse } from "./text";
 import type { DocIdentity, DocInput, ProcessedDoc } from "./types";
 
 function getPage(parsed: ReturnType<typeof parseDocument>, doc: DocIdentity) {
@@ -36,18 +37,25 @@ export function processDoc(
 }
 
 function getNotices({ source, edits }: ParsedDoc, end: number) {
-  return edits
-    .filter((edit) => edit.kind === "prose" && edit.end <= end)
-    .flatMap((edit) =>
-      source.slice(edit.start, edit.end).split(/<\/?br\s*\/?>/),
-    )
-    .map((line) => {
-      const { children } = parseFragment(line);
-      if (children.some((child) => child.type !== "text"))
-        throw new ModuleError("unsupported introduction");
-      return DomUtils.textContent(children).trim();
-    })
-    .filter(Boolean);
+  const notices: string[] = [];
+  for (const edit of edits) {
+    if (edit.kind !== "prose" || edit.end > end) continue;
+    const fragment = parseFragment(source.slice(edit.start, edit.end));
+    let line = "";
+    for (const child of fragment.children) {
+      if (child.type === "text") line += child.data;
+      else if (
+        child.type === "tag" &&
+        child.name === "br" &&
+        !Object.keys(child.attribs).length
+      ) {
+        if (line.trim()) notices.push(line.trim());
+        line = "";
+      } else throw new ModuleError("unsupported introduction");
+    }
+    if (line.trim()) notices.push(line.trim());
+  }
+  return notices;
 }
 
 function processModule(
@@ -60,20 +68,25 @@ function processModule(
   const parsed = parseDocument(html, doc.file);
   const page = getPage(parsed, doc);
   const targets = parsed.edits.filter((edit) => "id" in edit);
-  const [index, article] = targets
+  const [index, title] = targets
     .filter(({ kind }) => kind === "heading")
     .sort((a, b) => a.start - b.start);
-  if (index?.id !== "Index" || !article)
-    throw new ModuleError("missing index or article");
+  if (index?.id !== "Index" || !title)
+    throw new ModuleError("missing index or title");
 
-  const outline = createOutline(doc.file, readModule(module, doc));
-  const ids = matchArchive(parsed, article.start, outline.roots);
+  const { file } = doc;
+  const outline = createOutline(file, readModule(module, doc));
+  const ids = matchArchive(parsed, title.start, outline.roots);
   const model = createModel(outline, {
     supplements:
-      metadata && isComponentPage(doc.file)
-        ? componentSections(outline.page, doc, readComponentData(metadata))
+      metadata && isComponentPage(file)
+        ? componentSections(
+            outline.page,
+            { ...doc, file },
+            readComponentData(metadata),
+          )
         : [],
-    title: (parsed.headings[0]?.title ?? "").replace(/\s+/g, " "),
+    title: collapse(parsed.headings[0]?.title ?? ""),
     notices: getNotices(parsed, index.start),
     sidebar: page.sidebar,
     ids,
@@ -82,14 +95,16 @@ function processModule(
     ),
     reserved: targets.map(({ id }) => id),
   });
-  if (metadata?.[0] && !isComponentPage(doc.file))
-    enrichModule(model.page, metadata[0]);
+  if (metadata?.blocks) enrichModule(model.page, metadata.blocks);
   const markdown = withMarkdown ? renderModuleMarkdown(model) : undefined;
-  const archive = { parsed, index, article, sidebar: page.sidebar };
+  const archive = { parsed, index, title, sidebar: page.sidebar };
   assertCoverage(archive, model, ids, renderModuleHtml(model), markdown);
   const { notices, sidebar } = model;
-  return { ...page, article: { page: model.page, notices }, markdown, sidebar };
+  return { ...page, module: { page: model.page, notices }, markdown, sidebar };
 }
+
+const getReason = (error: unknown) =>
+  error instanceof ModuleError ? error.message : `unexpected ${error}`;
 
 // Optional data must never cost a page its module. Any other problem fails the
 // second attempt too.
@@ -104,9 +119,7 @@ function processWithMetadata(
     return processModule(html, module, doc, withMarkdown, metadata);
   } catch (error) {
     const page = processModule(html, module, doc, withMarkdown);
-    const reason = error instanceof ModuleError ? error.message : error;
-    console.warn(`Skipping metadata for ${doc.minor} ${doc.file}:`, reason);
-    return page;
+    return { ...page, fallbackReason: "without metadata, " + getReason(error) };
   }
 }
 
@@ -120,8 +133,7 @@ export function prepareDoc(
     try {
       return processWithMetadata(input, doc, withMarkdown);
     } catch (error) {
-      fallbackReason =
-        error instanceof ModuleError ? error.message : `unexpected ${error}`;
+      fallbackReason = getReason(error);
     }
   }
   return {

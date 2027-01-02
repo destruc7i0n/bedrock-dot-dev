@@ -3,13 +3,13 @@ import { expect, test } from "bun:test";
 import { readComponentData } from "./component-data";
 
 const read = (schema: object, vanilla?: object) =>
-  readComponentData([
-    JSON.stringify(schema),
-    vanilla && JSON.stringify(vanilla),
-  ]);
+  readComponentData({
+    schemas: JSON.stringify(schema),
+    vanilla: vanilla && JSON.stringify(vanilla),
+  });
 
 test("follows definitions once, including recursive ones", () => {
-  const { schemas, types } = read({
+  const { schemas, types, registered } = read({
     properties: {
       "minecraft:shooter": {
         $ref: "#/definitions/minecraft:shooter",
@@ -42,14 +42,18 @@ test("follows definitions once, including recursive ones", () => {
       },
     },
   });
+  expect(registered).toEqual(["minecraft:listed"]);
   expect(schemas).toEqual({
     "minecraft:shooter": {
       type: "object",
       description: "Shoots.",
       required: ["ammunition"],
       properties: {
-        ammunition: { type: "array", items: "Ammunition" },
-        mode: { type: "string or integer" },
+        ammunition: { type: "array", of: "Ammunition" },
+        mode: {
+          type: "string or integer",
+          oneOf: [{ type: "string" }, { type: "integer", minimum: 1 }],
+        },
       },
     },
   });
@@ -61,6 +65,30 @@ test("follows definitions once, including recursive ones", () => {
         next: { title: "Ammunition", type: "object", default: {} },
       },
     },
+  });
+});
+
+test("arrays and objects name what they hold the same way", () => {
+  const inner = {
+    oneOf: [{ $ref: "#/definitions/Molang" }, { type: "boolean" }],
+  };
+  const { schemas } = read({
+    properties: { "minecraft:a": { $ref: "#/definitions/a" } },
+    definitions: {
+      a: {
+        properties: {
+          list: { type: "array", items: inner },
+          map: { type: "object", additionalProperties: inner },
+          closed: { type: "object", additionalProperties: false },
+        },
+      },
+      Molang: { title: "Molang", type: "string" },
+    },
+  });
+  expect(schemas["minecraft:a"].properties).toEqual({
+    list: { type: "array", of: "(Molang or boolean)" },
+    map: { type: "object", of: "(Molang or boolean)" },
+    closed: { type: "object" },
   });
 });
 
@@ -80,12 +108,19 @@ test("a name with two meanings is never linked", () => {
   expect(types).toEqual({});
 });
 
-test("a missing definition is an error, but either file may be absent", () => {
+test("a missing definition is an error, but any file may be absent", () => {
   const properties = { "minecraft:a": { $ref: "#/definitions/a" } };
   expect(() => read({ properties })).toThrow("missing definition");
   const vanilla = { "minecraft:a": { used_by: ["minecraft:cow"] } };
-  expect(readComponentData([undefined, JSON.stringify(vanilla)])).toMatchObject(
+  expect(readComponentData({ vanilla: JSON.stringify(vanilla) })).toMatchObject(
     { schemas: {}, vanilla },
   );
   expect(read({ properties: {} }).vanilla).toEqual({});
+  const source = {
+    commit: "abc123",
+    entities: { "minecraft:cod": "behavior_pack/entities/fish.json" },
+  };
+  expect(readComponentData({ source: JSON.stringify(source) })).toMatchObject(
+    source,
+  );
 });

@@ -21,7 +21,7 @@ for (const [major, minor, files] of bedrockVersionsInOrder(
   for (const file of files) {
     const doc = { major, minor, file };
     const page = await readProcessedDoc(doc, Locale.English);
-    if (page.article) count++;
+    if (page.module) count++;
     if (page.fallbackReason && !current.has(minor))
       problems.push(`${minor}/${file}: ${page.fallbackReason}`);
   }

@@ -1,22 +1,45 @@
-class ModuleValues extends HTMLElement {
+export function unquote(text: string) {
+  const inner = text.slice(1, -1);
+  if (!inner || inner.includes('"') || text !== `"${inner}"`) return text;
+  try {
+    // Without quotes, "1" and "true" wouldn't be strings anymore.
+    JSON.parse(inner);
+    return text;
+  } catch {
+    return inner;
+  }
+}
+
+export class ModuleValues extends HTMLElement {
+  readonly source = document.createDocumentFragment();
   private readonly picker = document.createElement("details");
   private readonly summary = document.createElement("summary");
   private values: string[] = [];
+  private links = new Map<string, string>();
 
   connectedCallback() {
     if (this.picker.parentNode === this) return;
+    const label = this.firstChild!.textContent!.trim();
     const codes = [...this.querySelectorAll("code")].map(
       (code) => code.textContent!,
     );
-    this.values = (codes.length === 1 ? codes[0].split(", ") : codes)
-      .map((text) => (text.startsWith('"') ? String(JSON.parse(text)) : text))
-      .sort();
-    this.summary.textContent = this.values.length + " allowed values";
+    const values = (codes.length === 1 ? codes[0].split(", ") : codes).map(
+      unquote,
+    );
+    const { root, files } = this.dataset;
+    files
+      ?.split(", ")
+      .forEach((file, i) => this.links.set(values[i], `${root}/${file}`));
+    this.values = values.sort();
+    this.summary.textContent = files
+      ? label
+      : `${label} (${this.values.length})`;
     this.picker.className = "value-picker";
     this.picker.append(this.summary);
     this.picker.ontoggle = this.toggleList;
     this.picker.onkeydown = this.handleKey;
-    this.replaceChildren(this.picker);
+    this.source.append(...this.childNodes);
+    this.append(this.picker);
   }
 
   private toggleList = () => {
@@ -30,7 +53,7 @@ class ModuleValues extends HTMLElement {
       copy = "",
       filter = "",
       noMatches = "",
-    } = this.closest<HTMLElement>("module-article")?.dataset ?? {};
+    } = this.closest<HTMLElement>("module-doc")?.dataset ?? {};
     const tools = document.createElement("div");
     const search = document.createElement("input");
     search.type = "search";
@@ -52,12 +75,19 @@ class ModuleValues extends HTMLElement {
         : noMatches;
       list.replaceChildren(
         ...matches.map((value, index) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.tabIndex = index ? -1 : 0;
-          button.title = copy;
-          button.textContent = value;
-          return button;
+          const href = this.links.get(value);
+          const item = document.createElement(href ? "a" : "button");
+          if (item instanceof HTMLAnchorElement) {
+            item.href = href!;
+            item.target = "_blank";
+            item.rel = "noopener";
+          } else {
+            item.type = "button";
+            item.title = copy;
+          }
+          item.tabIndex = index ? -1 : 0;
+          item.textContent = value;
+          return item;
         }),
       );
       list.scrollTop = 0;
@@ -82,17 +112,17 @@ class ModuleValues extends HTMLElement {
       }
       return;
     }
-    const button = event.target;
-    if (!(button instanceof HTMLButtonElement)) return;
+    const item = event.target as HTMLElement;
+    if (!item.matches(".value-list > *")) return;
     const next =
       event.key === "ArrowDown" || event.key === "ArrowRight"
-        ? button.nextElementSibling
+        ? item.nextElementSibling
         : event.key === "ArrowUp" || event.key === "ArrowLeft"
-          ? button.previousElementSibling
+          ? item.previousElementSibling
           : null;
-    if (!(next instanceof HTMLButtonElement)) return;
+    if (!(next instanceof HTMLElement)) return;
     event.preventDefault();
-    button.tabIndex = -1;
+    item.tabIndex = -1;
     next.tabIndex = 0;
     next.focus();
   };

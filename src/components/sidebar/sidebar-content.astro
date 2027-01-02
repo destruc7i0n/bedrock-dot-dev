@@ -44,22 +44,24 @@ const hasFields = sidebar.some(({ elements }) =>
             </div>
           )}
         </summary>
-        {elements.length > 0 && hasFields && <ModuleNav elements={elements} />}
-        {elements.length > 0 && !hasFields && (
-          <ul class="nav border-b border-gray-200 pr-1 pl-4 dark:border-dark-gray-800">
-            {elements.map(({ id, title }) => (
-              <li class="my-1">
-                <a
-                  class="sidebar-id block w-full rounded-md px-2 py-1 text-sm transition-all duration-150 ease-in-out"
-                  href={`#${encodeURIComponent(id)}`}
-                  data-astro-reload
-                >
-                  {title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
+        {elements.length > 0 &&
+          (hasFields ? (
+            <ModuleNav elements={elements} />
+          ) : (
+            <ul class="nav border-b border-gray-200 pr-1 pl-4 dark:border-dark-gray-800">
+              {elements.map(({ id, title }) => (
+                <li class="my-1">
+                  <a
+                    class="sidebar-id block w-full rounded-md px-2 py-1 text-sm transition-all duration-150 ease-in-out"
+                    href={`#${encodeURIComponent(id)}`}
+                    data-astro-reload
+                  >
+                    {title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ))}
       </details>
     ))
   }
@@ -82,10 +84,11 @@ const hasFields = sidebar.some(({ elements }) =>
   .sidebar-title[aria-current="location"] {
     @apply text-blue-600 hover:text-blue-500 dark:text-blue-500 dark:hover:text-blue-400;
   }
-  .sidebar-id {
+  /* Also for the links in <ModuleNav>. */
+  :global(.sidebar-id) {
     @apply text-gray-800 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-dark-gray-900 dark:hover:text-gray-200;
   }
-  .sidebar-id[aria-current="location"] {
+  :global(.sidebar-id[aria-current="location"]) {
     @apply bg-gray-100 text-blue-600 dark:bg-dark-gray-900 dark:text-blue-500;
   }
 </style>
@@ -132,7 +135,7 @@ const hasFields = sidebar.some(({ elements }) =>
         if (group) group.open = true;
       }
       // keep the selected item below the selectors and search controls
-      this.scrollTop = selected.offsetTop - 164;
+      this.scrollTop = selected.closest("li")!.offsetTop - 164;
     };
   }
 

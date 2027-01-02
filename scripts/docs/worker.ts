@@ -27,8 +27,8 @@ export interface WorkerResult {
   fallbackReason?: string;
 }
 
-const summarize = ({ article, fallbackReason }: Partial<ProcessedDoc>) => ({
-  module: article !== undefined,
+const summarize = ({ module, fallbackReason }: Partial<ProcessedDoc>) => ({
+  module: module !== undefined,
   fallbackReason,
 });
 

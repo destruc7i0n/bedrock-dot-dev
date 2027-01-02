@@ -4,7 +4,17 @@ import { expect, test } from "bun:test";
 import { DomUtils, parseDocument, Parser } from "htmlparser2";
 
 import { LIVE_URL } from "@lib/constants/env";
-import { readDocSource, readProcessedDoc } from "@lib/docs/read";
+import { isHeading } from "@lib/docs/headings";
+import {
+  readComponentData,
+  shownKeywords,
+  type JsonSchema,
+} from "@lib/docs/modules/component-data";
+import { componentSections } from "@lib/docs/modules/components";
+import { readModule } from "@lib/docs/modules/input";
+import { createOutline, type ModuleNode } from "@lib/docs/modules/model";
+import { isComponentPage } from "@lib/docs/paths";
+import { readDocInput, readDocSource, readProcessedDoc } from "@lib/docs/read";
 import type { DocIdentity } from "@lib/docs/types";
 import { Locale } from "@lib/i18n";
 import { getTags } from "@lib/tags";
@@ -89,10 +99,7 @@ test("MoLang query names have working permalinks in every version", async () => 
     const html = await Bun.file(
       join(site, "docs", major, minor, file, "index.html"),
     ).text();
-    const links = DomUtils.getElementsByTagName(
-      (name) => /^h[1-6]$/.test(name),
-      parseDocument(html),
-    )
+    const links = DomUtils.getElementsByTagName(isHeading, parseDocument(html))
       .filter((h) => DomUtils.textContent(h).startsWith("query."))
       .map((h) => {
         const link = DomUtils.getElementsByTagName("a", h)[0];
@@ -147,7 +154,7 @@ for (const [tag, [major, minor]] of Object.entries(tags)) {
       const processed = await readProcessedDoc(doc, Locale.English);
       expect(typeof processed.markdown, path).toBe("string");
       expect(md.endsWith("\n\n" + processed.markdown), path).toBe(true);
-      if (processed.article) continue;
+      if (processed.module) continue;
       const source = await readDocSource(doc);
       const fenced = new HTMLRewriter()
         .on("textarea", {
@@ -169,3 +176,61 @@ test("current pages use the new renderer and all of their data", async () => {
   );
   expect((await Promise.all(releases)).flat()).toEqual([]);
 });
+
+const keywords = new Set<string>([
+  ...shownKeywords,
+  ...["$ref", "oneOf", "properties", "required", "items"],
+  "additionalProperties",
+]);
+// Mojang's schemas also have these and "x-" hints, but the pages don't show them.
+const unshown = new Set([
+  "$metaProperties",
+  "maxProperties",
+  "minProperties",
+  "propertyNames",
+]);
+
+function checkSchema(schema: JsonSchema, path: string, nested = false) {
+  // Only definitions can list the fields of an object.
+  if (nested && schema.properties)
+    throw new Error(`${path}: object without a definition`);
+  for (const key of Object.keys(schema))
+    if (!keywords.has(key) && !unshown.has(key) && !key.startsWith("x-"))
+      throw new Error(`${path}: unknown schema keyword ${key}`);
+  const { oneOf = [], properties = {}, items, additionalProperties } = schema;
+  for (const option of oneOf) checkSchema(option, path, nested);
+  const inner = [...Object.values(properties), items];
+  if (typeof additionalProperties === "object")
+    inner.push(additionalProperties);
+  for (const child of inner) if (child) checkSchema(child, path, true);
+}
+
+function checkKept(before: ModuleNode, after: ModuleNode, path: string) {
+  const { nodes = [], ...content } = before;
+  expect(after, path).toMatchObject(content);
+  nodes.forEach((node, i) => {
+    const { name = i } = node;
+    checkKept(node, after.nodes![i], `${path} > ${name}`);
+  });
+}
+
+test("schemas only add to the docs, and have no unknown parts", async () => {
+  for (const [major, minor, files] of bedrockVersionsInOrder(versions)) {
+    for (const file of files.filter(isComponentPage)) {
+      const doc = { major, minor, file };
+      const { module, metadata } = await readDocInput(doc);
+      if (!module || !metadata) continue;
+      const path = `${minor}/${file}`;
+      const { page } = createOutline(file, readModule(module, doc));
+      const original = structuredClone(page);
+      componentSections(page, doc, readComponentData(metadata));
+      checkKept(original, page, path);
+      const schema: JsonSchema = JSON.parse(metadata.schemas ?? "{}");
+      for (const [name, definition] of Object.entries(schema.definitions ?? {}))
+        checkSchema(definition, `${path} > ${name}`);
+      for (const [name, entry] of Object.entries(schema.properties ?? {}))
+        if (!entry.$ref && Object.keys(entry).join() !== "description")
+          throw new Error(`${path} > ${name}: component without a definition`);
+    }
+  }
+}, 60_000);

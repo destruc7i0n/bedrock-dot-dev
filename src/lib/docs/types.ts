@@ -1,4 +1,4 @@
-import type { ModuleArticle } from "./modules/model";
+import type { ModuleDoc } from "./modules/model";
 
 export type Heading = { level: number; title: string };
 
@@ -21,23 +21,35 @@ export interface DocIdentity {
   file: string;
 }
 
+export type MetadataFile = "blocks" | "schemas" | "vanilla" | "source";
+
 export interface DocInput {
   html: string;
   module?: string;
-  metadata?: (string | undefined)[];
+  metadata?: Partial<Record<MetadataFile, string>>;
   fallbackReason?: string;
 }
 
-export interface ProcessedDoc extends DocIdentity {
-  fallbackReason?: string;
-  // Pages from modules have an article instead of HTML.
-  html?: string;
-  article?: ModuleArticle;
-  markdown?: string;
-  headings: Heading[];
-  sidebar: SidebarStructure;
-  title: {
-    title?: string;
-    version?: string;
-  };
+// Mojang's own HTML page, cleaned up. Older versions only have this.
+interface HtmlContent {
+  html: string;
+  module?: undefined;
 }
+
+// The data from Mojang's JSON module, which our components render.
+interface ModuleContent {
+  module: ModuleDoc;
+  html?: undefined;
+}
+
+export type ProcessedDoc = DocIdentity &
+  (HtmlContent | ModuleContent) & {
+    fallbackReason?: string;
+    markdown?: string;
+    headings: Heading[];
+    sidebar: SidebarStructure;
+    title: {
+      title?: string;
+      version?: string;
+    };
+  };

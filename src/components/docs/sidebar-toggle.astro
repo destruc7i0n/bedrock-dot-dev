@@ -14,59 +14,59 @@ const { class: className } = Astro.props;
   }
 </style>
 
-<button
-  id="sidebar-toggle"
-  aria-label="Toggle sidebar"
-  class:list={[
-    "-ml-1.5 rounded-lg p-1.5 transition-colors hover:bg-gray-200 dark:hover:bg-dark-gray-800",
-    className,
-  ]}
->
-  <Bars3Icon id="icon-closed" className="h-6 w-6" />
-  <Bars3CenterLeftIcon id="icon-open" className="hidden h-6 w-6" />
-</button>
+<sidebar-toggle class="flex">
+  <button
+    id="sidebar-toggle"
+    aria-label="Toggle sidebar"
+    class:list={[
+      "-ml-1.5 rounded-lg p-1.5 transition-colors hover:bg-gray-200 dark:hover:bg-dark-gray-800",
+      className,
+    ]}
+  >
+    <Bars3Icon id="icon-closed" className="h-6 w-6" />
+    <Bars3CenterLeftIcon id="icon-open" className="hidden h-6 w-6" />
+  </button>
+</sidebar-toggle>
 
 <script>
   import { sidebarOpen } from "@stores/sidebar-open";
 
-  document.addEventListener("astro:page-load", () => {
-    const button = document.getElementById("sidebar-toggle");
-    if (!button) return;
+  document.addEventListener("astro:before-swap", (event) => {
+    if (document.documentElement.classList.contains("monocraft")) {
+      event.newDocument.documentElement.classList.add("monocraft");
+    }
+  });
 
-    const iconClosed = button.querySelector("#icon-closed");
-    const iconOpen = button.querySelector("#icon-open");
-    if (!iconClosed || !iconOpen) return;
+  class SidebarToggle extends HTMLElement {
+    private unsubscribe?: () => void;
+    private lastToggle = 0;
+    private rapidToggles = 0;
 
-    const updateIcons = (isOpen: boolean) => {
-      iconClosed.classList.toggle("hidden", isOpen);
-      iconOpen.classList.toggle("hidden", !isOpen);
+    connectedCallback() {
+      this.unsubscribe = sidebarOpen.subscribe(this.updateIcons);
+      this.addEventListener("click", this.toggle);
+    }
+
+    disconnectedCallback() {
+      this.unsubscribe?.();
+    }
+
+    private updateIcons = (isOpen: boolean) => {
+      this.querySelector("#icon-closed")!.classList.toggle("hidden", isOpen);
+      this.querySelector("#icon-open")!.classList.toggle("hidden", !isOpen);
     };
 
-    const unsub = sidebarOpen.subscribe(updateIcons);
-
-    let lastToggle = 0;
-    let rapidToggles = 0;
-    const handleClick = (event: MouseEvent) => {
+    private toggle = (event: MouseEvent) => {
       sidebarOpen.set(!sidebarOpen.get());
-      rapidToggles = event.timeStamp - lastToggle > 750 ? 1 : rapidToggles + 1;
-      lastToggle = event.timeStamp;
-      if (rapidToggles === 7) {
+      this.rapidToggles =
+        event.timeStamp - this.lastToggle > 750 ? 1 : this.rapidToggles + 1;
+      this.lastToggle = event.timeStamp;
+      if (this.rapidToggles === 7) {
         document.documentElement.classList.toggle("monocraft");
-        rapidToggles = 0;
+        this.rapidToggles = 0;
       }
     };
-    button.addEventListener("click", handleClick);
+  }
 
-    document.addEventListener(
-      "astro:before-swap",
-      (event) => {
-        if (document.documentElement.classList.contains("monocraft")) {
-          event.newDocument.documentElement.classList.add("monocraft");
-        }
-        unsub();
-        button.removeEventListener("click", handleClick);
-      },
-      { once: true },
-    );
-  });
+  customElements.define("sidebar-toggle", SidebarToggle);
 </script>

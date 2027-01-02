@@ -1,9 +1,16 @@
-import i18next, { type TOptions } from "i18next";
+import i18next, { type ParseKeys, type TOptions } from "i18next";
 import { initReactI18next } from "react-i18next";
 
 import type { BedrockVersionsFile } from "@lib/versions/types";
 
 import en from "../locales/en/common.json";
+
+declare module "i18next" {
+  interface CustomTypeOptions {
+    defaultNS: "common";
+    resources: { common: typeof en };
+  }
+}
 
 export const i18n = i18next;
 
@@ -60,6 +67,6 @@ export const ensureI18n = () => {
   return i18n;
 };
 
-export const t = (key: string, options: TOptions = {}) => {
+export const t = (key: ParseKeys, options: TOptions = {}) => {
   return ensureI18n().t(key, options);
 };

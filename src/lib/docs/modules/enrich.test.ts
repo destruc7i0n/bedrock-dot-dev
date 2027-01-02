@@ -12,7 +12,6 @@ function enrich(page: ModuleNode, metadata: unknown) {
   const source =
     typeof metadata === "string" ? metadata : JSON.stringify(metadata);
   enrichModule(page, source);
-  return page;
 }
 
 function addons(blocks: ModuleNode[], states: ModuleNode[]) {

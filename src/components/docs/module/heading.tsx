@@ -1,8 +1,8 @@
 import type { FunctionComponent } from "react";
 
-import type { ModuleNode } from "@lib/docs/modules/model";
+import { namespacePrefix, type PageNode } from "@lib/docs/modules/model";
 
-import { hashOf } from "./text";
+import { Breakable, hashOf } from "./text";
 
 // Pages can have thousands of rows, so only headings take a tab stop.
 export const RowLink: FunctionComponent<{ id: string }> = ({ id }) => (
@@ -17,14 +17,14 @@ export const RowLink: FunctionComponent<{ id: string }> = ({ id }) => (
   </a>
 );
 
-export const Heading: FunctionComponent<{ node: ModuleNode }> = ({ node }) => {
+export const Heading: FunctionComponent<{ node: PageNode }> = ({ node }) => {
   const { level = 6, name = "", id } = node;
   const Tag = `h${level}` as "h1";
-  const namespace = /^[\w.-]+:(?=\S+$)/.exec(name)?.[0];
+  const namespace = name.includes(" ") ? "" : namespacePrefix(name);
   const text = (
     <>
       {namespace && <span className="module-namespace">{namespace}</span>}
-      {name.slice(namespace?.length)}
+      <Breakable text={name.slice(namespace.length)} marks="_" />
     </>
   );
   if (id === undefined) return <Tag>{text}</Tag>;

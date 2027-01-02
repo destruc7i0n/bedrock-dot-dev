@@ -1,5 +1,6 @@
 ---
 import { Font } from "astro:assets";
+import { PUBLIC_GA_MEASUREMENT_ID } from "astro:env/client";
 
 import BackToTop from "@components/docs/back-to-top.astro";
 import DocsContainer from "@components/docs/container.astro";
@@ -10,7 +11,6 @@ import Layout from "@layouts/layout.astro";
 
 import { LIVE_URL } from "@lib/constants/env";
 import { getDocPages, loadPage } from "@lib/docs/catalog";
-import { getSiteDigest } from "@lib/docs/site-digest";
 import { docMarkdownPath } from "@lib/docs/urls";
 import { Locale } from "@lib/i18n";
 import { getOgImageUrl } from "@lib/og-image";
@@ -24,7 +24,6 @@ import { breadcrumbSchema, docSchema } from "@lib/structured-data";
 import moduleStyles from "@styles/docs/module.css?url";
 
 export async function getStaticPaths() {
-  const site = import.meta.env.DEV ? undefined : getSiteDigest();
   const pages = await getDocPages();
 
   return pages.flatMap((page) => {
@@ -42,13 +41,12 @@ export async function getStaticPaths() {
         ...(!import.meta.env.DEV &&
           digest && {
             cacheKey: JSON.stringify([
-              site,
               digest,
               slug,
               tags,
               modified,
               LIVE_URL,
-              import.meta.env.PUBLIC_GA_MEASUREMENT_ID,
+              PUBLIC_GA_MEASUREMENT_ID,
             ]),
           }),
       };
@@ -60,7 +58,7 @@ const { page, alias } = Astro.props;
 const { major, minor, file, tags, modified } = page;
 const processedDoc = await loadPage(page);
 
-const { article, sidebar, headings, title: docTitle } = processedDoc;
+const { module, sidebar, headings, title: docTitle } = processedDoc;
 
 const documentTitle = docTitle.title || file || "Documentation";
 
@@ -112,7 +110,7 @@ const ogImageUrl = getOgImageUrl({ file, version: versionParam });
 
     <meta name="docsearch:language" content={Locale.English} />
     <link rel="expect" href="#end-of-content" blocking="render" />
-    {article && <link rel="stylesheet" href={moduleStyles} />}
+    {module && <link rel="stylesheet" href={moduleStyles} />}
     {
       markdownHref && (
         <link rel="alternate" type="text/markdown" href={markdownHref} />

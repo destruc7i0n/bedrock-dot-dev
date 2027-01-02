@@ -6,7 +6,7 @@ interface Props {
 const { class: className } = Astro.props;
 ---
 
-<div class:list={["relative dark:text-gray-200", className]}>
+<language-select class:list={["relative block dark:text-gray-200", className]}>
   <label class="sr-only mb-1 block text-sm font-bold" for="language-select">
     Language Select
   </label>
@@ -18,31 +18,22 @@ const { class: className } = Astro.props;
     <option value="en">EN</option>
     <option value="zh">中文</option>
   </select>
-</div>
+</language-select>
 
 <script>
-  document.addEventListener("astro:page-load", () => {
-    const select = document.getElementById(
-      "language-select",
-    ) as HTMLSelectElement;
-    if (!select) return;
+  class LanguageSelect extends HTMLElement {
+    connectedCallback() {
+      this.addEventListener("change", this.redirect);
+    }
 
-    const onChange = () => {
-      if (select.value === "zh") {
+    private redirect = () => {
+      if (this.querySelector("select")!.value === "zh") {
         const redirectUrl = new URL("https://nextjs.bedrock.dev");
         redirectUrl.pathname = `/zh${window.location.pathname}`;
         window.location.href = redirectUrl.href;
       }
     };
+  }
 
-    select.addEventListener("change", onChange);
-
-    document.addEventListener(
-      "astro:before-preparation",
-      () => {
-        select.removeEventListener("change", onChange);
-      },
-      { once: true },
-    );
-  });
+  customElements.define("language-select", LanguageSelect);
 </script>

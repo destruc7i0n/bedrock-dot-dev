@@ -3,6 +3,7 @@ import type { FunctionComponent } from "react";
 
 import { highlightSource } from "@lib/docs/highlight";
 import type { ModuleExample } from "@lib/docs/modules/model";
+import { splitLines } from "@lib/docs/text";
 
 import { Facts } from "./facts";
 
@@ -26,12 +27,11 @@ export const Code: FunctionComponent<{ source: string; role?: string }> = ({
 const sourceOf = ({ text }: ModuleExample) => text.join("\n");
 
 const isShort = (example?: ModuleExample) =>
-  !!example && !example.name && !sourceOf(example).includes("\n");
+  !!example && !example.name && splitLines(sourceOf(example)).length === 1;
 
 export const Examples: FunctionComponent<{ examples: ModuleExample[] }> = ({
   examples,
 }) => {
-  // Short examples in a row share a list.
   const groups: ModuleExample[][] = [];
   for (const example of examples) {
     const previous = groups.at(-1);

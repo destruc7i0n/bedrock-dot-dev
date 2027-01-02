@@ -70,7 +70,9 @@ function render(nodes: DocNode[], reserved: string[] = []) {
   return { model, html, page: parseDocument(html) };
 }
 const byClass = (name: string, page: ReturnType<typeof parseDocument>) =>
-  DomUtils.getElementsByClassName(name, page);
+  DomUtils.getElementsByTagName("*", page).filter(({ attribs }) =>
+    attribs.class?.split(" ").includes(name),
+  );
 
 const sourceOf = (example: Parameters<typeof DomUtils.textContent>[0]) =>
   DomUtils.textContent(DomUtils.getElementsByTagName("pre", example));
@@ -78,7 +80,7 @@ const sourceOf = (example: Parameters<typeof DomUtils.textContent>[0]) =>
 test("renders one module as HTML and native Markdown", () => {
   const page = prepareDoc({ html, module }, doc, true);
   expect(page.fallbackReason).toBeUndefined();
-  expect(page.article).toBeDefined();
+  expect(page.module).toBeDefined();
   for (const id of [
     "Widgets",
     "Parts",
@@ -87,7 +89,6 @@ test("renders one module as HTML and native Markdown", () => {
     "Parts.dial.speed",
   ]) {
     expect(getHtml(page)).toContain(`id="${id}"`);
-    expect(page.markdown).toContain(`<a id="${id}"></a>`);
   }
   for (const output of [getHtml(page), page.markdown])
     for (const text of ["Version: 1.26.70.3", "Preview notice."])
@@ -219,7 +220,7 @@ test("module notices preserve text across archive line breaks and a JSON byte or
     doc,
     true,
   );
-  expect(page.article).toBeDefined();
+  expect(page.module).toBeDefined();
   expect(page.markdown).toContain(
     "Preview notice.\n\nNext line.\n\nIsn't final.",
   );
@@ -236,7 +237,7 @@ test("keeps the archived page if its introduction cannot be shown exactly", () =
       doc,
       true,
     );
-    expect(page.article).toBeUndefined();
+    expect(page.module).toBeUndefined();
     expect(page.fallbackReason).toBe("changed introduction");
   }
 });
@@ -247,7 +248,7 @@ test("an unexpected error only costs its own page", () => {
   });
   const page = prepareDoc({ html, module }, doc, false);
   expect(spy).toHaveBeenCalled();
-  expect(page.article).toBeUndefined();
+  expect(page.module).toBeUndefined();
   expect(page.fallbackReason).toBe("unexpected TypeError: new format");
 });
 
@@ -266,7 +267,7 @@ test("an empty default passes the checks in both formats", () => {
     true,
   );
   expect(page.fallbackReason).toBeUndefined();
-  expect(page.article).toBeDefined();
+  expect(page.module).toBeDefined();
 });
 
 test("shows a caption in a table that only had names", () => {
@@ -282,18 +283,18 @@ test("shows a caption in a table that only had names", () => {
   }
 });
 
-test("only accepts a module version that names this release", () => {
+test("a wrong version stamp is fine, but a malformed one is not", () => {
   const prepare = (version?: unknown) =>
     prepareDoc(
       { html, module: toModule({ name: "Widgets", version, nodes }) },
       doc,
       true,
     );
-  for (const version of [undefined, doc.minor])
-    expect(prepare(version).article).toBeDefined();
-  for (const version of [null, false, 0, "", [doc.minor], "1.26.70"]) {
+  for (const version of [undefined, doc.minor, "1.26.70"])
+    expect(prepare(version).module).toBeDefined();
+  for (const version of [null, false, 0, [doc.minor]]) {
     const page = prepare(version);
-    expect(page.article).toBeUndefined();
+    expect(page.module).toBeUndefined();
     expect(page.fallbackReason).toBeTruthy();
   }
 });
@@ -306,21 +307,25 @@ const outlineOf = (output: string) =>
 
 test("gives both formats the same outline, with one page title", () => {
   const page = prepareDoc({ html, module }, doc, true);
-  const outline = [
+  const getOutline = (owned: (owner: string, name: string) => string) => [
     "1 Widgets",
     "2 Parts",
     "3 dial",
-    "4 speed",
-    "4 size",
+    "4 " + owned("dial", "speed"),
+    "4 " + owned("dial", "size"),
     "3 lever",
-    "4 speed",
+    "4 " + owned("lever", "speed"),
     "3 switch",
-    "4 speed",
+    "4 " + owned("switch", "speed"),
     "2 Usage",
   ];
-  expect(outlineOf(getHtml(page))).toEqual(outline);
+  expect(outlineOf(getHtml(page))).toEqual(getOutline((_, name) => name));
   expect(outlineOf(Bun.markdown.html(page.markdown!))).toEqual(
-    outline.toSpliced(5, 0, "4 Examples"),
+    getOutline((owner, name) => `${owner} &gt; ${name}`).toSpliced(
+      5,
+      0,
+      "4 dial &gt; Examples",
+    ),
   );
 });
 
@@ -407,8 +412,8 @@ test("lets readers close components, but not groups or single fields", () => {
       ],
     },
   ]);
-  const names = byClass("module-disclosure", page).map((details) =>
-    DomUtils.textContent(details.children[0]),
+  const names = byClass("module-entry", page).map((section) =>
+    DomUtils.textContent(section.children[0]),
   );
   expect(names).toEqual([
     "dial#",
@@ -525,7 +530,7 @@ ${back}`;
   expect(heading.attribs.id).toBe("query.any");
   expect(DomUtils.textContent(heading)).toBe("query.any#");
   expect(getHtml(result)).toContain("<tr><td>other</td>");
-  expect(result.markdown).toContain('| <a id="query.any"></a>query.any |');
+  expect(result.markdown).toContain("| query.any |");
 });
 
 test("shows source labels that a converted table would otherwise lose", () => {
@@ -652,13 +657,13 @@ test("adds new top-level sections in order, away from the page's own IDs", () =>
   for (const id of ["version", "sidebar-toggle"]) {
     expect(getHtml(page)).not.toContain(`id="${id}"`);
     expect(getHtml(page)).toContain(`id="module.${id}"`);
-    expect(page.markdown).toContain(`## <a id="module.${id}"></a>${id}\n`);
+    expect(page.markdown).toContain(`## ${id}\n`);
   }
 });
 
-test("colors inline code in prose without changing its text", () => {
+test("shows inline code in prose without changing its text", () => {
   const inline = (output: string) =>
-    DomUtils.getElementsByClassName("module-inline", parseDocument(output));
+    byClass("module-value", parseDocument(output));
   const sources = [
     "query.is_item_equipped('main_hand') > 0.5 ? \"a\" : variable.x",
     " <img src=x onerror=alert(1)> ",
@@ -679,13 +684,10 @@ test("colors inline code in prose without changing its text", () => {
   expect(inline(output).map((code) => DomUtils.textContent(code))).toEqual(
     expected,
   );
-  for (const code of inline(output)) {
-    for (const child of DomUtils.getElementsByTagName(
-      () => true,
-      code.children,
-    ))
-      expect(child.name).toBe("span");
-  }
+  for (const code of inline(output))
+    expect(DomUtils.getElementsByTagName(() => true, code.children)).toEqual(
+      [],
+    );
   for (const tag of ["img", "script", "pre"])
     expect(DomUtils.getElementsByTagName(tag, page)).toHaveLength(0);
 
@@ -702,7 +704,9 @@ test("colors inline code in prose without changing its text", () => {
       description: malformed,
     },
   ]);
-  expect(inline(plain.html)).toHaveLength(0);
+  expect(inline(plain.html).map((code) => DomUtils.textContent(code))).toEqual([
+    "`1`",
+  ]);
   expect(
     DomUtils.getElementsByTagName("p", plain.page).map((p) =>
       DomUtils.textContent(p),
@@ -732,8 +736,8 @@ test("shows inline code in table names without nesting it", () => {
   };
   const text = (cell: string) => DomUtils.textContent(parseDocument(cell));
   const codes = (cell: string) =>
-    DomUtils.getElementsByClassName("module-inline", parseDocument(cell)).map(
-      (code) => DomUtils.textContent(code),
+    byClass("module-value", parseDocument(cell)).map((code) =>
+      DomUtils.textContent(code),
     );
 
   const simple = cells(names.map((name) => ({ name, description: ["x"] })));

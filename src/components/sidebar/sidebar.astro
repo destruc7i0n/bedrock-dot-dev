@@ -143,7 +143,7 @@ const sidebarScript = `try {
   }
 </style>
 
-<div>
+<docs-sidebar>
   <aside class="sidebar">
     <div class="w-full border-b border-gray-200 p-4 dark:border-dark-gray-800">
       <Selectors
@@ -169,7 +169,7 @@ const sidebarScript = `try {
     </div>
   </aside>
   <div class="sidebar-mask" transition:persist="sidebar-mask"></div>
-</div>
+</docs-sidebar>
 
 <script is:inline set:html={sidebarScript} />
 
@@ -179,6 +179,8 @@ const sidebarScript = `try {
   import { MOBILE_BREAKPOINT } from "@lib/constants/breakpoints";
   import { sidebarOpen } from "@stores/sidebar-open";
 
+  const mobile = window.matchMedia(`(width < ${MOBILE_BREAKPOINT}px)`);
+
   document.addEventListener("astro:before-swap", (event) => {
     const sidebar = event.newDocument.querySelector(".sidebar");
     // apply state before the replacement is painted, including on mobile
@@ -186,89 +188,91 @@ const sidebarScript = `try {
     sidebar?.classList.add("mounted");
   });
 
-  document.addEventListener("astro:page-load", () => {
-    const sidebar = document.querySelector<HTMLElement>(".sidebar");
-    const mask = document.querySelector(".sidebar-mask");
-    if (!sidebar || !mask) return;
-    const mobile = window.matchMedia(`(width < ${MOBILE_BREAKPOINT}px)`);
-    const listeners = new AbortController();
-    const { signal } = listeners;
+  class DocsSidebar extends HTMLElement {
+    private listeners!: AbortController;
 
     // the page scrolls on <html>, so overflow: hidden on <body> does nothing —
     // and setting it on <html> breaks the sticky header on iOS safari
     // take the body out of flow instead, restoring scroll position on unlock
-    let lockedScrollY = 0;
-    let isLocked = false;
+    private lockedScrollY = 0;
+    private isLocked = false;
 
-    const unlockBodyScroll = () => {
-      if (!isLocked) return;
-      isLocked = false;
+    connectedCallback() {
+      this.listeners = new AbortController();
+      const { signal } = this.listeners;
+      signal.addEventListener("abort", sidebarOpen.listen(this.update));
+      // the scroll position is only final once the page has loaded
+      document.addEventListener("astro:page-load", this.update, { signal });
+      document.addEventListener(
+        "astro:before-preparation",
+        this.prepareNavigation,
+        { signal },
+      );
+      mobile.addEventListener("change", this.updateBodyScroll, { signal });
+      this.addEventListener("click", this.handleClick, { signal });
+    }
+
+    disconnectedCallback() {
+      this.listeners.abort();
+    }
+
+    private update = () => {
+      const { classList } = this.querySelector(".sidebar")!;
+      classList.toggle("open", sidebarOpen.get());
+      classList.add("mounted");
+      this.updateBodyScroll();
+    };
+
+    private unlockBodyScroll = () => {
+      if (!this.isLocked) return;
+      this.isLocked = false;
       document.body.style.position = "";
       document.body.style.top = "";
       document.body.style.left = "";
       document.body.style.right = "";
-      window.scrollTo({ top: lockedScrollY, behavior: "instant" });
+      window.scrollTo({ top: this.lockedScrollY, behavior: "instant" });
     };
 
-    const updateBodyScroll = () => {
+    private updateBodyScroll = () => {
       const shouldLock = mobile.matches && sidebarOpen.get();
-      if (shouldLock === isLocked) return;
+      if (shouldLock === this.isLocked) return;
       if (shouldLock) {
-        isLocked = true;
-        lockedScrollY = window.scrollY;
+        this.isLocked = true;
+        this.lockedScrollY = window.scrollY;
         document.body.style.position = "fixed";
-        document.body.style.top = `-${lockedScrollY}px`;
+        document.body.style.top = `-${this.lockedScrollY}px`;
         document.body.style.left = "0";
         document.body.style.right = "0";
       } else {
-        unlockBodyScroll();
+        this.unlockBodyScroll();
       }
     };
 
-    const unsub = sidebarOpen.subscribe((open) => {
-      sidebar.classList.toggle("open", open);
-      updateBodyScroll();
-    });
-
-    const handleMaskClick = () => sidebarOpen.set(false);
-    // close the drawer before the anchor jump so the scroll lock does not
-    // prevent scrolling to the selected heading
-    const handleLinkClick = (event: MouseEvent) => {
-      const target = event.target as Element | null;
-      if (mobile.matches && target?.closest("a[href^='#']")) {
+    private handleClick = ({ target }: MouseEvent) => {
+      if (!(target instanceof Element)) return;
+      // close the drawer before the anchor jump so the scroll lock does not
+      // prevent scrolling to the selected heading
+      if (
+        target.matches(".sidebar-mask") ||
+        (mobile.matches && target.closest("a[href^='#']"))
+      ) {
         sidebarOpen.set(false);
       }
     };
 
-    const prepareNavigation = (event: TransitionBeforePreparationEvent) => {
+    private prepareNavigation = (event: TransitionBeforePreparationEvent) => {
       const load = event.loader;
       // unlock after loading so astro saves the real scroll position
       event.loader = async () => {
         await load();
-        if (!event.signal.aborted && !signal.aborted) unlockBodyScroll();
+        if (!event.signal.aborted) this.unlockBodyScroll();
       };
-      event.signal.addEventListener("abort", updateBodyScroll, {
+      event.signal.addEventListener("abort", this.updateBodyScroll, {
         once: true,
-        signal,
+        signal: this.listeners.signal,
       });
     };
+  }
 
-    const cleanup = () => {
-      unsub();
-      listeners.abort();
-      unlockBodyScroll();
-    };
-
-    document.addEventListener("astro:before-preparation", prepareNavigation, {
-      signal,
-    });
-    document.addEventListener("astro:before-swap", cleanup, {
-      once: true,
-      signal,
-    });
-    mask.addEventListener("click", handleMaskClick, { signal });
-    sidebar.addEventListener("click", handleLinkClick, { signal });
-    mobile.addEventListener("change", updateBodyScroll, { signal });
-    sidebar.classList.add("mounted");
-  });
+  customElements.define("docs-sidebar", DocsSidebar);
 </script>

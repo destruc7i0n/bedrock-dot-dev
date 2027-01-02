@@ -15,12 +15,11 @@ export async function findProblems(
   for (const file of files) {
     const doc = { major, minor, file };
     const { fallbackReason } = await readProcessedDoc(doc, Locale.English);
-    const { module, metadata = [] } = await readDocInput(doc);
+    const { module, metadata = {} } = await readDocInput(doc);
     if (fallbackReason) problems.push(`${minor}/${file}: ${fallbackReason}`);
     if (!module) problems.push(`${minor}/${file}: missing module`);
-    getMetadataPaths(doc).forEach((path, i) => {
-      if (!metadata[i]) problems.push(`${minor}/${file}: missing ${path}`);
-    });
+    for (const [name, path] of getMetadataPaths(doc))
+      if (!metadata[name]) problems.push(`${minor}/${file}: missing ${path}`);
   }
   return problems;
 }

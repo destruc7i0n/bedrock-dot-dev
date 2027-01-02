@@ -7,7 +7,7 @@ import { matchArchive } from "./archive";
 import { assertCoverage, type ArchivedPage } from "./coverage";
 import { ModuleError, readModule, type DocNode } from "./input";
 import { renderModuleMarkdown } from "./markdown";
-import { createModel, createOutline } from "./model";
+import { createModel, createOutline, namespacePrefix } from "./model";
 import { renderModuleHtml } from "./render";
 
 const doc = { major: "1.26.0.0", minor: "1.26.70.3", file: "Blocks" };
@@ -107,10 +107,8 @@ type Fields = Omit<typeof fields, "nodes"> & { nodes: DocNode[] };
 
 function read(source: string): ArchivedPage {
   const parsed = parseDocument(source, doc.file);
-  const [index, article] = parsed.edits.filter(
-    ({ kind }) => kind === "heading",
-  );
-  return { parsed, index, article, sidebar: buildSidebar(parsed) };
+  const [index, title] = parsed.edits.filter(({ kind }) => kind === "heading");
+  return { parsed, index, title, sidebar: buildSidebar(parsed) };
 }
 
 function build(edit: (fields: Fields, notes: DocNode) => void = () => {}) {
@@ -121,10 +119,10 @@ function build(edit: (fields: Fields, notes: DocNode) => void = () => {}) {
     nodes: [{ name: "Blocks", nodes: [a, b, tags] }],
   };
   const archived = read(archive);
-  const { parsed, article, sidebar } = archived;
+  const { parsed, title, sidebar } = archived;
   const outline = createOutline(doc.file, readModule(JSON.stringify(raw), doc));
   const targets = parsed.edits.filter((edit) => "id" in edit);
-  const ids = matchArchive(parsed, article.start, outline.roots);
+  const ids = matchArchive(parsed, title.start, outline.roots);
   const model = createModel(outline, {
     title: "BLOCKS DOCUMENTATION Version: 1.26.70.3",
     notices: ["Preview notice"],
@@ -221,13 +219,12 @@ function elementHtml(html: string, tag: string, index = 0) {
 
 const fixture = build();
 const notesHeading = elementHtml(fixture.html, "h2", 1);
-const fieldHeading = elementHtml(fixture.html, "h3");
 const secondExample = fixture.html.slice(
   fixture.html.indexOf("<p>Second</p>"),
   fixture.html.indexOf("<p>Third</p>"),
 );
 const title = fixture.markdown.split("\n")[0];
-const unit = '### <a id="Notes-unit"></a>unit';
+const unit = "### unit";
 
 type Output = "html" | "markdown";
 const outputs: [string, Output, string, string][] = [
@@ -272,35 +269,25 @@ const outputs: [string, Output, string, string][] = [
   ["changed example text", "markdown", "<div>", "<p>"],
   ["changed schema indentation", "markdown", '  "schema"', ' "schema"'],
   ["an unclosed fence", "markdown", "```\n\n" + unit, unit],
-  ["a target on another section", "markdown", '<a id="Notes"></a>', ""],
+  ["a target", "markdown", "## Notes", '## <a id="Notes"></a>Notes'],
   [
     "content under another heading",
     "markdown",
     unit + "\n\nAnother unit.",
     "Another unit.\n\n" + unit,
   ],
-  [
-    "a section at the wrong level",
-    "markdown",
-    '## <a id="Notes">',
-    '### <a id="Notes">',
-  ],
+  ["a section at the wrong level", "markdown", "## Notes", "### Notes"],
   ["a second page title", "html", elementHtml(fixture.html, "h1"), "$&$&"],
   ["a second page title", "markdown", title + "\n", "$&\n$&"],
   ["the archived title", "html", ">Blocks<", ">BLOCKS DOCUMENTATION<"],
-  ["the archived title", "markdown", "</a>Blocks", "</a>BLOCKS DOCUMENTATION"],
+  ["the archived title", "markdown", "# Blocks", "# BLOCKS DOCUMENTATION"],
   ["no target for index links", "html", '<a id="Index"></a>', ""],
-  ["no target for index links", "markdown", '<a id="Index"></a>', ""],
   [
     "a skipped level",
     "html",
     notesHeading,
     notesHeading.replaceAll("h2", "h3"),
   ],
-  ["a closed disclosure", "html", "<details open", "<details"],
-  ["another kind of disclosure", "html", "module-disclosure", "other"],
-  ["content before the heading", "html", "<summary>", "<summary>Text"],
-  ["content outside the disclosure", "html", "</details>", "</details><p></p>"],
   ["text after the end", "markdown", "| stone | 2 |", "$&\n\nMore."],
 ];
 for (const [name, format, from, to] of outputs)
@@ -339,24 +326,6 @@ for (const format of ["html", "markdown"] as const) {
     });
   }
 }
-
-test("rejects missing or nested disclosures", () => {
-  const { archived, model, ids, html, markdown } = fixture;
-  const missing = html
-    .replaceAll('<details open class="module-disclosure"><summary>', "")
-    .replaceAll("</summary>", "")
-    .replaceAll("</details>", "");
-  const nested = html.replace(
-    fieldHeading,
-    `<details open class="module-disclosure"><summary>${fieldHeading}</summary></details>`,
-  );
-  for (const changed of [missing, nested]) {
-    expect(changed).not.toBe(html);
-    expect(() =>
-      assertCoverage(archived, model, ids, changed, markdown),
-    ).toThrow(ModuleError);
-  }
-});
 
 test("rejects a moved target and a changed introduction or sidebar", () => {
   const { archived, model, ids, html, markdown } = build();
@@ -410,7 +379,7 @@ test("rejects unknown and malformed properties with their path", () => {
   expect(read({ ...page({}), notes: "x" })).toThrow('"notes" at module');
   expect(read({ ...page({}), name: "Items" })).toThrow("identity mismatch");
   expect(read([])).toThrow("at module");
-  expect(() => readModule("{", doc)).toThrow("invalid module JSON");
+  expect(() => readModule("{", doc)).toThrow("invalid JSON in the module");
 });
 
 test("rejects content around the index that neither output would show", () => {
@@ -447,8 +416,8 @@ test("rejects content around the index that neither output would show", () => {
 test("rejects archived structure only outside examples", () => {
   const { model } = build();
   const match = (from: string, to: string) => () => {
-    const { parsed, article } = read(archive.replace(from, () => to));
-    return matchArchive(parsed, article.start, [model.page]);
+    const { parsed, title } = read(archive.replace(from, () => to));
+    return matchArchive(parsed, title.start, [model.page]);
   };
   for (const markup of [
     "<hr>",
@@ -468,13 +437,18 @@ test("rejects archived structure only outside examples", () => {
   expect(match('"a": "<div>"', code)).not.toThrow();
 });
 
+test("quoted identifiers keep their quotes outside namespace styling", () => {
+  expect(namespacePrefix('"minecraft:connection"')).toBe("");
+  expect(namespacePrefix("minecraft:connection")).toBe("minecraft:");
+});
+
 test("archive prose preserves multiword placeholders between line breaks", () => {
   const { page } = build().model;
   const text = "Use <if true> or <any array element> here.";
   const archived = read(archive.replace("Use controller.<name> here.", text));
   page.nodes![0].description![0] = text;
   expect(() =>
-    matchArchive(archived.parsed, archived.article.start, [page]),
+    matchArchive(archived.parsed, archived.title.start, [page]),
   ).not.toThrow();
 });
 
@@ -486,7 +460,7 @@ test("checks marked code in table names in both formats", () => {
   const archived = read(source);
   const table = page.nodes![2];
   table.nodes![0].name = name;
-  const ids = matchArchive(archived.parsed, archived.article.start, [page]);
+  const ids = matchArchive(archived.parsed, archived.title.start, [page]);
   const model = { page, ...rest };
   const html = renderModuleHtml(model);
   const markdown = renderModuleMarkdown(model);
@@ -494,7 +468,7 @@ test("checks marked code in table names in both formats", () => {
     assertCoverage(archived, model, ids, html, markdown);
   expect(check(html)).not.toThrow();
   const shown = elementHtml(html, "td");
-  expect(shown).toContain('class="module-inline"');
+  expect(shown).toContain('class="module-value');
   for (const wrong of [
     "<td>`wood` or &lt;any&gt;</td>",
     "<td>wood</td>",
@@ -515,8 +489,8 @@ test("an empty type is absent, but its default is still required", () => {
 
 test("accepts an unnamed group that only the module has", () => {
   const { archived, model } = build();
-  const { parsed, article } = archived;
+  const { parsed, title } = archived;
   const extra = { description: ["Extra."] };
   const added = [extra, model.page, extra];
-  expect(() => matchArchive(parsed, article.start, added)).not.toThrow();
+  expect(() => matchArchive(parsed, title.start, added)).not.toThrow();
 });

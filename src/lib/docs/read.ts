@@ -37,12 +37,15 @@ export async function readDocInput(
   try {
     const path = join(sourceDir, getModulePath(doc));
     const module = await readFile(path, "utf-8");
-    const metadata = await Promise.all(
-      getMetadataPaths(doc).map((extra) =>
-        readFile(join(sourceDir, extra), "utf-8").catch(() => undefined),
-      ),
-    );
-    return { html, module, ...(metadata.some(Boolean) && { metadata }) };
+    const metadata: DocInput["metadata"] = {};
+    for (const [name, extra] of getMetadataPaths(doc)) {
+      const text = await readFile(join(sourceDir, extra), "utf-8").catch(
+        () => undefined,
+      );
+      if (text) metadata[name] = text;
+    }
+    const found = Object.keys(metadata).length > 0;
+    return { html, module, ...(found && { metadata }) };
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
     if (code === "ENOENT") return { html };
@@ -65,7 +68,7 @@ export async function readProcessedDoc(
       processed.major !== doc.major ||
       processed.minor !== doc.minor ||
       processed.file !== doc.file ||
-      (typeof processed.html !== "string" && !processed.article?.page) ||
+      (typeof processed.html !== "string" && !processed.module?.page) ||
       !Array.isArray(processed.headings) ||
       !processed.sidebar ||
       typeof processed.sidebar !== "object" ||

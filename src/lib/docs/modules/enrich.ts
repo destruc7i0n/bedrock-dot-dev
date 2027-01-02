@@ -1,15 +1,10 @@
-import { isObject, ModuleError } from "./input";
+import { isObject, ModuleError, parseJson } from "./input";
 import { allocateId, visit, type ModuleFact, type ModuleNode } from "./model";
 
 type Entry = Record<string, unknown>;
 
 export function enrichModule(page: ModuleNode, source: string): void {
-  let metadata: unknown;
-  try {
-    metadata = JSON.parse(source.replace(/^\uFEFF/, ""));
-  } catch {
-    throw new ModuleError("invalid JSON in the vanilla blocks");
-  }
+  const metadata = parseJson(source, "vanilla blocks");
   if (!isObject(metadata) || !enrichBlocks(page, metadata))
     throw new ModuleError("no blocks to add states to");
 }

@@ -11,7 +11,7 @@ if (process.env.VERCEL_ENV !== "production") {
 }
 
 const main = async () => {
-  const sitemapPath = path.resolve("public/sitemap.xml");
+  const sitemapPath = path.resolve(".vercel/output/static/sitemap.xml");
   if (!fs.existsSync(sitemapPath)) {
     console.warn("no sitemap.xml, skipping indexnow");
     return;

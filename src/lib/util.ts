@@ -1,3 +1,5 @@
+import type { ParseKeys } from "i18next";
+
 import type { BedrockVersions } from "@lib/versions/types";
 
 import { docPath } from "./docs/urls";
@@ -26,7 +28,7 @@ export const getLink = (
 export const getMinorVersionTitle = (
   version: string[],
   tags: TagsResponse,
-  t: (a: string) => string,
+  t: (key: ParseKeys) => string,
 ) => {
   let title = version[1];
   const tag = getVersionTag(version, tags);

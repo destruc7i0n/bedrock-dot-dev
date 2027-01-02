@@ -1,5 +1,6 @@
 ---
-const measurementId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
+import { PUBLIC_GA_MEASUREMENT_ID } from "astro:env/client";
+
 const isProd = import.meta.env.PROD;
 
 const gtagScript = new Bun.Transpiler({
@@ -12,17 +13,17 @@ const gtagScript = new Bun.Transpiler({
     window.dataLayer.push(arguments);
   };
   window.gtag('js', new Date());
-  window.gtag('config', '${measurementId}');
+  window.gtag('config', '${PUBLIC_GA_MEASUREMENT_ID}');
 });`);
 ---
 
 {
-  isProd && measurementId && (
+  isProd && PUBLIC_GA_MEASUREMENT_ID && (
     <>
       <script
         is:inline
         async
-        src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`}
+        src={`https://www.googletagmanager.com/gtag/js?id=${PUBLIC_GA_MEASUREMENT_ID}`}
       />
       <script is:inline set:html={gtagScript} />
     </>

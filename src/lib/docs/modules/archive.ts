@@ -1,56 +1,201 @@
+import { Parser } from "htmlparser2";
+
+import { isHeading } from "../headings";
 import type { ParsedDoc } from "../html/parse";
+import { splitLines } from "../text";
 import { ModuleError, where, type DocExample } from "./input";
 import type { ModuleColumn, ModuleNode } from "./model";
 
-// Every section and unnamed group in the archived article ends with a pair of
+// Every section and unnamed group in the archived doc ends with a pair of
 // line breaks, so the owner of each value is explicit.
 type Token = { start: number; end: number; text: string } & (
   | { kind: "open" | "close" | "label" | "text" | "code" }
   | { kind: "table" | "/table" | "tr" | "/tr" | "td" | "/td" }
 );
 
-const tags =
-  /<h[1-6]><p id="[^"]*">(?<open>[^]*?)<\/p><\/h[1-6]>|<h[1-6](?: id="(?<id>[^"]*)")?>(?<label>[^]*?)<\/h[1-6]>|<textarea\b[^>]*>(?<code>[^]*?)<\/textarea>|(?<close><a href="#Index">Back to top<\/a>(?:<br><br>)?|<br><br>)|<(?<part>\/?(?:table|tr|th|td))(?:\s(?:"[^"]*"|[^">])*)?>|<\/?br ?\/? ?>|<\/?t(?:head|body)>|\r\n?|\n/g;
+const tableTags = new Map<string, readonly [Token["kind"], Token["kind"]]>([
+  ["table", ["table", "/table"]],
+  ["tr", ["tr", "/tr"]],
+  ["td", ["td", "/td"]],
+  ["th", ["td", "/td"]],
+] as const);
+const markup = new Set(
+  "a audio b blockquote button code dd del details div dl dt em embed figure hr i iframe img input ins kbd li mark object ol p picture pre s small span strong sub summary sup svg u ul video wbr".split(
+    " ",
+  ),
+);
+
+// Unlike module JSON, the archive can end a line with a lone carriage return.
+function splitSource(text: string) {
+  return splitLines(text).flatMap((line) => line.split("\r"));
+}
 
 // The generator writes every tab as two spaces, not only the indentation.
 function normalizeExample(text: string) {
-  return text
-    .replaceAll("\r\n", "\n")
-    .replaceAll("\t", "  ")
-    .replace(/^\n+|\n+$/g, "");
+  const rows = splitSource(text);
+  while (rows[0] === "") rows.shift();
+  while (rows.at(-1) === "") rows.pop();
+  return rows.join("\n").replaceAll("\t", "  ");
 }
 
-const markup =
-  /<[!/]|<[a-z]+\s[^>]*=|<(?:a|audio|b|blockquote|button|code|dd|del|details|div|dl|dt|em|embed|figure|hr|i|iframe|img|input|ins|kbd|li|mark|object|ol|p|picture|pre|s|small|span|strong|sub|summary|sup|svg|u|ul|video|wbr)(?:\s[^>]*)?\/?>|&#?\w+;/i;
-const attribute = /\s(?!(?:style|border|id)=)[^\s>]/;
-
+// Use source offsets rather than DOM text so literal placeholders such as
+// <float> survive, and code examples keep their original indentation.
 function tokenize(source: string, from: number) {
   const tokens: Token[] = [];
-  function add(kind: Token["kind"], text: string, start: number, end: number) {
-    tokens.push({ kind, text, start, end });
-  }
-  let last = from;
+  let cursor = from;
+  let previousBreak = -1,
+    startOfBreak = -1;
+  let capture:
+    | {
+        tag: string;
+        kind: Token["kind"];
+        start: number;
+        inner: number;
+        innerEnd?: number;
+      }
+    | undefined;
   function prose(end: number) {
-    const text = source.slice(last, end);
-    if (text.trim()) add("text", text, last, end);
-  }
-  for (const match of source.slice(from).matchAll(tags)) {
-    const start = from + match.index;
-    const end = start + match[0].length;
-    const { open, id, label, code, close, part } = match.groups!;
-    prose(start);
-    if (open !== undefined) add("open", open, start, end);
-    else if (id !== undefined) add("open", label, start, end);
-    else if (label?.trim()) add("label", label, start, end);
-    else if (code !== undefined) add("code", code, start, end);
-    else if (close) add("close", "", start, end);
-    else if (part) {
-      if (attribute.test(match[0].replace(/"[^"]*"/g, "")))
-        throw new ModuleError("unsupported table markup: " + match[0]);
-      add(part.replace("th", "td") as Token["kind"], "", start, end);
+    const text = source.slice(cursor, end);
+    for (const line of splitSource(text)) {
+      if (line.trim())
+        tokens.push({
+          kind: "text",
+          text: line,
+          start: cursor,
+          end: cursor + line.length,
+        });
+      cursor += line.length;
+      if (source[cursor] === "\r") cursor++;
+      if (source[cursor] === "\n") cursor++;
     }
-    last = end;
+    cursor = end;
   }
+  function unsupported(): never {
+    throw new ModuleError(
+      "unsupported markup: " +
+        source.slice(from + parser.startIndex, from + parser.endIndex + 1),
+    );
+  }
+  const parser = new Parser({
+    onopentag(tag, attrs, implied) {
+      const start = from + parser.startIndex,
+        end = from + parser.endIndex + 1;
+
+      if (capture && tag === "p" && attrs.id && isHeading(capture.tag)) {
+        capture.kind = "open";
+        capture.inner = end;
+        return;
+      }
+      if (tag === "br") {
+        prose(start);
+        cursor = end;
+        // Only adjacent opening breaks close a group. Back links already
+        // close their group and consume the following pair of breaks.
+        if (!implied && previousBreak === start) {
+          const back = tokens.at(-1);
+          if (
+            back?.kind === "close" &&
+            back.end === startOfBreak &&
+            source.startsWith("<a", back.start)
+          )
+            back.end = end;
+          else
+            tokens.push({ kind: "close", text: "", start: startOfBreak, end });
+          previousBreak = -1;
+        } else {
+          previousBreak = implied ? -1 : end;
+          startOfBreak = start;
+        }
+      } else if (isHeading(tag) || tag === "textarea" || tag === "a") {
+        if (tag === "a" && attrs.href !== "#Index") unsupported();
+        prose(start);
+        capture = {
+          tag,
+          kind:
+            tag === "textarea"
+              ? "code"
+              : tag === "a"
+                ? "close"
+                : attrs.id
+                  ? "open"
+                  : "label",
+          start,
+          inner: end,
+        };
+      } else if (tableTags.has(tag)) {
+        if (
+          Object.keys(attrs).some(
+            (key) => !["id", "border", "style"].includes(key),
+          )
+        )
+          throw new ModuleError(
+            "unsupported table markup: " + source.slice(start, end),
+          );
+        prose(start);
+        tokens.push({
+          kind: tableTags.get(tag)![0],
+          text: "",
+          start,
+          end,
+        });
+        cursor = end;
+      } else if (tag === "thead" || tag === "tbody") {
+        prose(start);
+        cursor = end;
+      } else {
+        // A bare placeholder such as <if true> parses as a tag with a boolean
+        // attribute.
+        if (markup.has(tag) || source.slice(start, end).includes("="))
+          unsupported();
+      }
+    },
+    ontext(text) {
+      if (
+        capture?.kind !== "code" &&
+        text !==
+          source.slice(from + parser.startIndex, from + parser.endIndex + 1)
+      )
+        unsupported();
+    },
+    oncomment: unsupported,
+    onprocessinginstruction: unsupported,
+    onclosetag(tag, implied) {
+      if (implied || tag === "br") return;
+      const start = from + parser.startIndex,
+        end = from + parser.endIndex + 1;
+      if (capture && tag === "p") {
+        capture.innerEnd = start;
+        return;
+      }
+      if (capture?.tag === tag) {
+        const { kind, inner, innerEnd } = capture;
+        const text = source.slice(inner, innerEnd ?? start);
+        if (kind === "close" && text !== "Back to top") unsupported();
+        cursor = end;
+
+        if (kind !== "label" || text.trim())
+          tokens.push({
+            kind,
+            text: kind === "close" ? "" : text,
+            start: capture.start,
+            end: cursor,
+          });
+        capture = undefined;
+      } else if (tableTags.has(tag) || tag === "thead" || tag === "tbody") {
+        prose(start);
+        if (tableTags.has(tag))
+          tokens.push({
+            kind: tableTags.get(tag)![1],
+            text: "",
+            start,
+            end,
+          });
+        cursor = end;
+      } else unsupported();
+    },
+  });
+  parser.end(source.slice(from));
+  if (capture) throw new ModuleError("unclosed " + capture.tag);
   prose(source.length);
   return tokens;
 }
@@ -66,13 +211,6 @@ export function matchArchive(
 ) {
   const tokens = tokenize(source, start);
   const targets = edits.filter((edit) => "id" in edit && edit.start >= start);
-  // A module shows its text literally, so real markup or entities would change.
-  const unsupported = tokens.find(
-    ({ kind, text }) => kind !== "code" && markup.test(text),
-  );
-  if (unsupported)
-    throw new ModuleError("unsupported markup: " + unsupported.text.trim());
-
   const ids = new Map<ModuleNode, string>();
   let next = 0;
 
@@ -97,8 +235,7 @@ export function matchArchive(
   }
 
   function lines(value = "") {
-    for (const line of value.split(/\r\n?|\n/))
-      if (line.trim()) take("text", line);
+    for (const line of splitSource(value)) if (line.trim()) take("text", line);
   }
 
   function examples(list: DocExample[]) {
