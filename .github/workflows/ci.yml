@@ -2,16 +2,20 @@ name: CI
 
 on:
   push:
-  pull_request:
     branches: [master]
+  pull_request:
+  # The docs repo runs this for each new release.
+  workflow_call:
 
 jobs:
   ci:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           submodules: "true"
 
       - name: Setup Bun
@@ -26,7 +30,12 @@ jobs:
         run: bun test
 
       - name: Verify generated documentation
+        id: docs
         run: bun run test:docs
+
+      - name: Summarize documentation
+        if: ${{ !cancelled() && steps.docs.outcome != 'skipped' }}
+        run: bun scripts/docs/summary.ts >> $GITHUB_STEP_SUMMARY
 
       - name: Run Bun lint
         run: bun lint

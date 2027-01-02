@@ -81,7 +81,7 @@ const docAlerts: DocAlerts = {
         until: "1.20.20.22",
       },
       message:
-        "Custom features and feature rules are <strong>experimental</strong> and may change in the future. They were released out of experiments in 1.20.30 (preview 1.20.20.22).",
+        "Custom features and feature rules are <strong>experimental</strong> and may change in the future. They became available without experiments in 1.20.30 (preview 1.20.20.22).",
     },
   ],
   volumes: [

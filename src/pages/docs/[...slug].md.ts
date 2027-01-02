@@ -1,36 +1,32 @@
 import type { APIRoute } from "astro";
+import type { CollectionEntry } from "astro:content";
 
 import { LIVE_URL } from "@lib/constants/env";
-import { processDoc } from "@lib/docs/process";
-import { readDocSource } from "@lib/docs/read";
-import { getTaggedFiles } from "@lib/docs/tagged";
+import { getDocPages, loadPage } from "@lib/docs/catalog";
 import { docPath } from "@lib/docs/urls";
-import { Locale } from "@lib/i18n";
 import { frontmatter, indexBanner } from "@lib/markdown";
+import type { Tag } from "@lib/types";
 
 export const prerender = true;
 
 export async function getStaticPaths() {
-  const tagged = await getTaggedFiles(Locale.English);
-
-  return Object.entries(tagged).flatMap(([tag, { major, minor, files }]) => {
-    return files.map((file) => ({
-      params: { slug: `${tag}/${file}` },
-      props: { major, minor, file, tag },
-    }));
-  });
+  const pages = await getDocPages();
+  return pages.flatMap((page) =>
+    page.tags.map((tag) => ({
+      params: { slug: `${tag}/${page.file}` },
+      props: { page, tag },
+    })),
+  );
 }
 
-export const GET: APIRoute = async ({ props }) => {
-  const { major, minor, file, tag } = props as {
-    major: string;
-    minor: string;
-    file: string;
-    tag: string;
-  };
-
-  const identity = { major, minor, file };
-  const doc = processDoc(await readDocSource(identity), identity, "markdown");
+export const GET: APIRoute<{
+  page: CollectionEntry<"docs">["data"];
+  tag: Tag;
+}> = async ({ props: { page, tag } }) => {
+  const { minor, file } = page;
+  const doc = await loadPage(page);
+  if (doc.markdown === undefined)
+    throw new Error(`Missing Markdown for ${minor}/${file}`);
 
   const meta = frontmatter({
     title: JSON.stringify(doc.title.title || file),
@@ -43,7 +39,7 @@ export const GET: APIRoute = async ({ props }) => {
     "Append `.md` to any /docs/stable/ or /docs/beta/ URL for markdown.",
   );
 
-  return new Response(`${meta}\n\n${banner}\n\n${doc.html}`, {
+  return new Response(`${meta}\n\n${banner}\n\n${doc.markdown}`, {
     headers: { "Content-Type": "text/markdown; charset=utf-8" },
   });
 };

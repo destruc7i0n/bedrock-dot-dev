@@ -3,12 +3,17 @@ import { ChevronLeftIcon } from "@heroicons/react/20/solid";
 
 import type { SidebarStructure } from "@lib/docs/types";
 
+import ModuleNav from "./module-nav.astro";
+
 interface Props {
   sidebar: SidebarStructure;
   file: string;
 }
 
 const { sidebar, file } = Astro.props;
+const hasFields = sidebar.some(({ elements }) =>
+  elements.some(({ fields }) => fields?.length),
+);
 ---
 
 <sidebar-content
@@ -39,7 +44,8 @@ const { sidebar, file } = Astro.props;
             </div>
           )}
         </summary>
-        {elements.length > 0 && (
+        {elements.length > 0 && hasFields && <ModuleNav elements={elements} />}
+        {elements.length > 0 && !hasFields && (
           <ul class="nav border-b border-gray-200 pr-1 pl-4 dark:border-dark-gray-800">
             {elements.map(({ id, title }) => (
               <li class="my-1">
@@ -107,17 +113,19 @@ const { sidebar, file } = Astro.props;
       if (hash && event.type === "hashchange" && !history.state)
         document.getElementById(hash)?.scrollIntoView();
 
-      let selected: HTMLAnchorElement | undefined;
-      for (const link of this.querySelectorAll<HTMLAnchorElement>("a")) {
-        const active = decodeURIComponent(link.hash.slice(1)) === hash;
-        if (active && hash) {
-          link.setAttribute("aria-current", "location");
-          if (!selected && link.classList.contains("sidebar-id"))
-            selected = link;
-        } else {
-          link.removeAttribute("aria-current");
-        }
-      }
+      for (const link of this.querySelectorAll("[aria-current]"))
+        link.removeAttribute("aria-current");
+      if (!hash) return;
+
+      const links = [
+        ...this.querySelectorAll<HTMLAnchorElement>(
+          `a[href="#${encodeURIComponent(hash)}"]`,
+        ),
+      ];
+      for (const link of links) link.setAttribute("aria-current", "location");
+      const selected = links.find((link) =>
+        link.classList.contains("sidebar-id"),
+      );
       if (!selected) return;
       if (event.type === "astro:page-load") {
         const group = selected.closest("details");

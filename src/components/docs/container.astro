@@ -1,22 +1,24 @@
 ---
 import { getDocAlerts } from "@lib/docs/alerts";
+import type { ProcessedDoc } from "@lib/docs/types";
 import { t } from "@lib/i18n";
 import type { DocChannel } from "@lib/seo";
 
 import DocsAlert from "./alert.astro";
 import DocMeta from "./meta.astro";
+import ModuleArticle from "./module/article.astro";
 
 import "@styles/docs/container.css";
 
 interface Props {
-  html: string;
+  doc: Pick<ProcessedDoc, "html" | "article">;
   file: string;
   sourceVersion?: string;
   name: string;
   channel: DocChannel;
 }
 
-const { html, file, sourceVersion, name, channel } = Astro.props;
+const { doc, file, sourceVersion, name, channel } = Astro.props;
 const alerts = getDocAlerts(file, channel.minor);
 ---
 
@@ -34,9 +36,15 @@ const alerts = getDocAlerts(file, channel.minor);
         </p>
       )
     }
-    <div
-      class="docs-content text-gray-900 dark:text-gray-200"
-      set:html={html}
-    />
+    {
+      doc.article ? (
+        <ModuleArticle article={doc.article} />
+      ) : (
+        <div
+          class="docs-content text-gray-900 dark:text-gray-200"
+          set:html={doc.html}
+        />
+      )
+    }
   </div>
 </div>

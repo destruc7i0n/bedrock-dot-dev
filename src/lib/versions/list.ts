@@ -2,13 +2,15 @@ import { readFile } from "fs/promises";
 
 import { DOCS_MANIFEST_PATH } from "../docs/constants";
 import type { Locale } from "../i18n";
-import { compressVersions } from "./transform";
+import { getTags } from "../tags";
+import { TagValues } from "../types";
+import { areVersionsEqual, bedrockVersionsInOrder } from "./helpers";
 import type { BedrockVersions, BedrockVersionsFile } from "./types";
 
 // Cached for this process; restart development after adding or deleting docs.
 let manifest: Promise<BedrockVersionsFile> | undefined;
 
-export function readDocsManifest(): Promise<BedrockVersionsFile> {
+function readDocsManifest(): Promise<BedrockVersionsFile> {
   manifest ??= readFile(DOCS_MANIFEST_PATH, "utf-8")
     .then((fileContents) => JSON.parse(fileContents) as BedrockVersionsFile)
     .catch((error) => {
@@ -23,10 +25,27 @@ export function readDocsManifest(): Promise<BedrockVersionsFile> {
   return manifest;
 }
 
-export async function getVersions(locale: Locale): Promise<BedrockVersions> {
+async function getVersions(locale: Locale): Promise<BedrockVersions> {
   return (await readDocsManifest()).versions[locale] ?? {};
 }
 
-export async function getCompressedVersions(locale: Locale) {
-  return compressVersions(await getVersions(locale));
+export async function listDocs(locale: Locale) {
+  const [versions, tags] = await Promise.all([
+    getVersions(locale),
+    getTags(locale),
+  ]);
+  return [...bedrockVersionsInOrder(versions)].flatMap(
+    ([major, minor, files]) => {
+      const aliases = TagValues.filter((tag) =>
+        areVersionsEqual([major, minor], tags[tag]),
+      );
+      return files.map((file) => ({
+        locale,
+        major,
+        minor,
+        file,
+        tags: aliases,
+      }));
+    },
+  );
 }

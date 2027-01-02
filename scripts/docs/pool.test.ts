@@ -12,14 +12,16 @@ import { rejects } from "node:assert/strict";
 import { tmpdir } from "os";
 import { dirname, join } from "path";
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
+import { getHtml } from "@lib/docs/modules/render";
+import { getDocKey, getMetadataPath, getModulePath } from "@lib/docs/paths";
 import { processDoc } from "@lib/docs/process";
 import { readProcessedDoc } from "@lib/docs/read";
 import { Locale } from "@lib/i18n";
 
 import type { DocJob } from "./cache";
-import { getDocKey, getProcessingDigest } from "./cache";
+import { getProcessingDigest } from "./cache";
 import { processDocs, resolveWorkerCount } from "./pool";
 
 const locale = Locale.English;
@@ -35,7 +37,13 @@ const jobs = [
   job("1.20.0.2", "Entities"),
 ];
 const html = (name: string) =>
-  `<h1>${name} Documentation Version: 1.20.0.1</h1>\n<h2><p id="a">A</p></h2>\n<textarea readonly="true" cols="1" rows="1">\n{ "a": 1 }\n</textarea>`;
+  `<h1>${name} Documentation Version: 1.20.0.1</h1>
+<h2><p id="Index">Index</p></h2>
+<table><tr><td><a href="#A">A</a></td></tr></table>
+<a href="#Index">Back to top</a>
+<h2><p id="A">A</p></h2>
+<textarea readonly="true" cols="1" rows="1">\n{ "a": 1 }\n</textarea>
+<a href="#Index">Back to top</a><br><br>`;
 
 let root: string;
 let sourceDir: string;
@@ -130,7 +138,7 @@ test("reprocesses when cache entries are corrupt", async () => {
     await writeFile(path, (await readFile(path)).subarray(0, 80));
   }
   await rm(outputDir, { recursive: true });
-  expect(await run()).toEqual({ digests, cached: 0, processed: 3 });
+  expect(await run()).toMatchObject({ digests, cached: 0, processed: 3 });
   expect(await readFile(outputPath(jobs[0]), "utf-8")).toBe(before);
   expect(await run()).toMatchObject({ cached: 3 });
 });
@@ -224,4 +232,101 @@ test("refuses to prune a symlinked output directory", async () => {
     message: `Refusing to prune a symlinked output directory: ${outputDir}`,
   });
   expect(await readFile(sentinel, "utf8")).toBe("keep");
+});
+
+test("tagging a version adds its Markdown and removing the tag drops it", async () => {
+  const archive = jobs[0];
+  const tagged = { ...archive, withMarkdown: true };
+  const key = getDocKey(archive);
+  const getMarkdown = async () =>
+    (await readProcessedDoc(archive, locale, outputDir)).markdown;
+  const first = await run([archive]);
+  expect(await getMarkdown()).toBeUndefined();
+  const next = await run([tagged]);
+  expect(next.digests[key]).not.toBe(first.digests[key]);
+  expect(await getMarkdown()).toBe(
+    processDoc(html(key), archive, "markdown").html,
+  );
+  expect(await run([tagged])).toMatchObject({
+    ...next,
+    cached: 1,
+    processed: 0,
+  });
+  expect((await run([archive])).digests).toEqual(first.digests);
+  expect(await getMarkdown()).toBeUndefined();
+});
+
+const modulePath = (doc: DocJob) => join(sourceDir, getModulePath(doc));
+async function saveModule(
+  doc: DocJob,
+  description: string,
+  code = '{ "a": 1 }',
+) {
+  const nodes = [
+    { name: "A", description: [description], examples: [{ text: [code] }] },
+  ];
+  await mkdir(dirname(modulePath(doc)), { recursive: true });
+  await writeFile(modulePath(doc), JSON.stringify({ name: doc.file, nodes }));
+}
+
+test("adding, changing and removing a module only affects its page", async () => {
+  const before = await run();
+  const doc = jobs[1];
+  const read = () => readProcessedDoc(doc, locale, outputDir);
+  await saveModule(doc, "New");
+  expect(await run()).toMatchObject({ cached: 2, processed: 1, modules: 1 });
+  expect(await read()).toMatchObject({
+    article: { page: { name: doc.file } },
+  });
+  expect(await run()).toMatchObject({ cached: 3, modules: 1 });
+  await saveModule(doc, "Updated");
+  expect(await run()).toMatchObject({ cached: 2, processed: 1 });
+  expect(getHtml(await read())).toContain("Updated");
+
+  await rm(modulePath(doc));
+  expect((await run()).digests).toEqual(before.digests);
+  expect((await read()).article).toBeUndefined();
+});
+
+test("both formats fall back to HTML and report why, also from the cache", async () => {
+  const doc = { ...jobs[1], withMarkdown: true };
+  const key = getDocKey(doc);
+  using warn = spyOn(console, "warn").mockImplementation(() => {});
+  async function expectFallback(reason: string) {
+    for (const cached of [0, 1]) {
+      expect(await run([doc])).toMatchObject({ cached, modules: 0 });
+      expect(warn).toHaveBeenLastCalledWith(
+        expect.stringMatching(`^Falling back for ${key}: ${reason}`),
+      );
+      const page = await readProcessedDoc(doc, locale, outputDir);
+      expect(page.html).toBe(processDoc(html(key), doc).html);
+      expect(page.markdown).toBe(processDoc(html(key), doc, "markdown").html);
+    }
+  }
+  await saveModule(doc, "New", "incorrect");
+  await expectFallback("unmatched content");
+  await rm(modulePath(doc));
+  await mkdir(modulePath(doc));
+  await expectFallback("unreadable module");
+});
+
+test("block data only affects a page with a module", async () => {
+  const doc = job("1.20.0.1", "Addons");
+  await writeFile(sourcePath(doc), html("Addons"));
+  const path = join(sourceDir, getMetadataPath(doc)!);
+  await mkdir(dirname(path), { recursive: true });
+  const plain = await run([doc]);
+  await writeFile(path, "{}");
+  expect((await run([doc])).digests).toEqual(plain.digests);
+
+  await saveModule(doc, "New");
+  const first = await run([doc]);
+  expect(first).toMatchObject({ processed: 1, modules: 1 });
+  await writeFile(path, "[]");
+  const second = await run([doc]);
+  expect(second).toMatchObject({ processed: 1, modules: 1 });
+  expect(second.digests).not.toEqual(first.digests);
+  await rm(path);
+  await mkdir(path);
+  expect(await run([doc])).toMatchObject({ processed: 1, modules: 1 });
 });

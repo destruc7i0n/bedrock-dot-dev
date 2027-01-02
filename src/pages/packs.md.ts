@@ -10,7 +10,7 @@ export const prerender = true;
 
 const label = (tag?: Tag) => {
   if (tag === Tag.Stable) return " (stable)";
-  if (tag === Tag.Beta) return " (beta)";
+  if (tag === Tag.Beta) return " (preview)";
   return "";
 };
 
@@ -23,7 +23,7 @@ export const GET: APIRoute = async () => {
   // no download urls here, they are on the page itself
   const archivedRows = archived.map((version) => {
     const { b, r, t } = versions[version];
-    const packs = [b ? "behaviour" : null, r ? "resource" : null].filter(
+    const packs = [b ? "behavior" : null, r ? "resource" : null].filter(
       Boolean,
     );
     return `- ${version}${label(t)}: ${packs.join(", ")}`;

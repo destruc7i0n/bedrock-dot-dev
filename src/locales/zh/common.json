@@ -10,11 +10,9 @@
     "packs": {
       "website_title": "官方包",
       "website_description": "Minecraft基岩版行为包和资源包模板存档",
-      "title": "模板包存档",
-      "subtitle": "这里是Mojang提供的默认模板包的存档。"
+      "title": "模板包存档"
     },
     "docs": {
-      "website_title_loading": "加载中……",
       "og_subtitle": "文档",
       "title_stable": "{title} – Minecraft 基岩版文档",
       "title_beta": "{title} – Minecraft 基岩版测试版文档",
@@ -39,8 +37,7 @@
       "discord_link": "Discord"
     },
     "search": {
-      "title": "搜索",
-      "focus_key": "(\"/\"键快速定位)"
+      "title": "搜索"
     },
     "footer": {
       "credits_prefix": "网站作者：",
@@ -64,7 +61,6 @@
       "file_selection": "选择文件"
     },
     "sidebar": {
-      "filter_title": "筛选",
       "version_title": "版本",
       "file_title": "文件"
     }

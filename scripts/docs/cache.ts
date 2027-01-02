@@ -1,11 +1,12 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "fs/promises";
 import { dirname, join, resolve } from "path";
 
-import type { DocIdentity } from "@lib/docs/types";
+import { getDocKey } from "@lib/docs/paths";
+import type { DocIdentity, DocInput } from "@lib/docs/types";
 import type { Locale } from "@lib/i18n";
 
 // Bump when the cache entry format or output serialization changes.
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const ENTRY_EXTENSION = ".json.zst";
 // Entries are the sha256 of the uncompressed output, then the zstd payload.
 const CHECKSUM_LENGTH = 64;
@@ -22,10 +23,8 @@ export type DocDigests = Record<string, string>;
 
 export interface DocJob extends DocIdentity {
   locale: Locale;
+  withMarkdown?: boolean;
 }
-
-export const getDocKey = ({ locale, major, minor, file }: DocJob) =>
-  `${locale}/${major}/${minor}/${file}`;
 
 const sha256 = (...parts: (string | Uint8Array)[]) => {
   const hasher = new Bun.CryptoHasher("sha256");
@@ -58,8 +57,19 @@ export async function getProcessingDigest(
 export const getDocDigest = (
   processingDigest: string,
   job: DocJob,
-  source: string,
-) => sha256(JSON.stringify([processingDigest, getDocKey(job)]), source);
+  { html, module, metadata, fallbackReason }: DocInput,
+) =>
+  sha256(
+    JSON.stringify([
+      processingDigest,
+      getDocKey(job),
+      !!job.withMarkdown,
+      module === undefined ? null : sha256(module),
+      metadata === undefined ? null : sha256(metadata),
+      fallbackReason ?? null,
+    ]),
+    html,
+  );
 
 export async function writeFileAtomic(
   filePath: string,
@@ -88,26 +98,26 @@ export async function restoreFromCache(
   cacheDir: string,
   digest: string,
   outputPath: string,
-): Promise<boolean> {
+): Promise<Uint8Array | undefined> {
   const entry = await readFile(getEntryPath(cacheDir, digest)).catch(
     () => undefined,
   );
-  if (!entry) return false;
+  if (!entry) return;
 
   const checksum = entry.toString("latin1", 0, CHECKSUM_LENGTH);
   const current = await readFile(outputPath).catch(() => undefined);
-  if (current && sha256(current) === checksum) return true;
+  if (current && sha256(current) === checksum) return current;
 
   let contents: Uint8Array;
   try {
     contents = Bun.zstdDecompressSync(entry.subarray(CHECKSUM_LENGTH));
   } catch {
-    return false;
+    return;
   }
-  if (sha256(contents) !== checksum) return false;
+  if (sha256(contents) !== checksum) return;
 
   await writeFileAtomic(outputPath, contents);
-  return true;
+  return contents;
 }
 
 export async function saveToCache(

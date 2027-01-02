@@ -3,7 +3,7 @@ export enum Tag {
   Beta = "beta",
 }
 
-export const TagValues: string[] = Object.keys(Tag).map(
+export const TagValues: Tag[] = Object.keys(Tag).map(
   (k) => Tag[k as keyof typeof Tag],
 );
 

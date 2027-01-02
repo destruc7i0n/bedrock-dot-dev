@@ -1,9 +1,9 @@
 import type { APIRoute } from "astro";
 
 import { LIVE_URL } from "@lib/constants/env";
-import { getTaggedFiles } from "@lib/docs/tagged";
+import { getTaggedDocs } from "@lib/docs/catalog";
 import { docMarkdownPath } from "@lib/docs/urls";
-import { Locale, t } from "@lib/i18n";
+import { t } from "@lib/i18n";
 import { SEARCH, WHEN_TO_USE } from "@lib/markdown";
 import { Tag } from "@lib/types";
 
@@ -20,14 +20,12 @@ const section = (heading: string, version: string, tag: Tag, files: string[]) =>
   ].join("\n");
 
 export const GET: APIRoute = async () => {
-  const tagged = await getTaggedFiles(Locale.English);
-  const stable = tagged[Tag.Stable];
-  const beta = tagged[Tag.Beta];
+  const { stable, beta } = await getTaggedDocs();
 
   const body = [
     "# bedrock.dev",
     "",
-    `> ${t("page.home.website_description")}. ${t("page.home.website_blurb")} This file indexes the markdown version of every documentation page.`,
+    `> ${t("page.home.website_description")}. ${t("page.home.website_blurb")} This file indexes the stable and preview documentation in markdown.`,
     "",
     WHEN_TO_USE,
     "",
@@ -35,11 +33,11 @@ export const GET: APIRoute = async () => {
     "",
     section("Stable", stable.minor, Tag.Stable, stable.files),
     "",
-    section("Beta", beta.minor, Tag.Beta, beta.files),
+    section("Preview", beta.minor, Tag.Beta, beta.files),
     "",
     "## Optional",
     "",
-    `- [Version and file manifest](${LIVE_URL}/static/docs.json): every documented game version and the files available for each. These versioned pages are HTML only, markdown twins exist for stable and beta only`,
+    `- [Version and file manifest](${LIVE_URL}/static/docs.json): every documented game version and the files available for each. These versioned pages are HTML only, markdown twins exist for stable and preview only`,
     `- [Template packs archive](${LIVE_URL}/packs.md): Mojang's default behavior and resource packs, per version`,
     `- [Sitemap](${LIVE_URL}/sitemap.xml)`,
     "",

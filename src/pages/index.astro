@@ -6,14 +6,11 @@ import VersionChooser from "@components/version-chooser/version-chooser";
 import Layout from "@layouts/layout.astro";
 
 import { algolia } from "@lib/constants/algolia";
+import { getNavigation } from "@lib/docs/catalog";
 import { Locale, t } from "@lib/i18n";
 import { websiteSchema } from "@lib/structured-data";
-import { getTags } from "@lib/tags";
-import { getCompressedVersions } from "@lib/versions/list";
 
-const compressedVersions = await getCompressedVersions(Locale.English);
-
-const tags = await getTags(Locale.English);
+const { versions: compressedVersions, tags } = await getNavigation();
 ---
 
 <Layout

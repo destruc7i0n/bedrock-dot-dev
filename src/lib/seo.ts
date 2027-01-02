@@ -22,8 +22,7 @@ const SUFFIX = " | bedrock.dev";
 export const getCanonicalUrl = (pathname: string) => `${LIVE_URL}${pathname}`;
 
 // the homepage chooser reads this and lists that version's files
-export const versionPath = ({ major, minor }: DocChannel) =>
-  `/?r=${major}/${minor}`;
+const versionPath = ({ major, minor }: DocChannel) => `/?r=${major}/${minor}`;
 
 const byTag = <T>(tag: Tag | null, stable: T, beta: T, version: T) =>
   tag === Tag.Stable ? stable : tag === Tag.Beta ? beta : version;
@@ -144,7 +143,7 @@ export const getDocumentDescription = ({
   return plain;
 };
 
-export type Crumb = { name: string; path?: string };
+type Crumb = { name: string; path?: string };
 
 // mirrors the url. the product name is in the title and json-ld already
 export const getBreadcrumbTrail = ({

@@ -1,0 +1,44 @@
+import type { FunctionComponent } from "react";
+
+import type { ModuleNode } from "@lib/docs/modules/model";
+
+import { hashOf } from "./text";
+
+// Pages can have thousands of rows, so only headings take a tab stop.
+export const RowLink: FunctionComponent<{ id: string }> = ({ id }) => (
+  <a
+    href={hashOf(id)}
+    className="hash-link"
+    tabIndex={-1}
+    aria-hidden
+    data-astro-reload=""
+  >
+    #
+  </a>
+);
+
+export const Heading: FunctionComponent<{ node: ModuleNode }> = ({ node }) => {
+  const { level = 6, name = "", id } = node;
+  const Tag = `h${level}` as "h1";
+  const namespace = /^[\w.-]+:(?=\S+$)/.exec(name)?.[0];
+  const text = (
+    <>
+      {namespace && <span className="module-namespace">{namespace}</span>}
+      {name.slice(namespace?.length)}
+    </>
+  );
+  if (id === undefined) return <Tag>{text}</Tag>;
+  return (
+    <Tag id={id}>
+      {text}
+      <a
+        href={hashOf(id)}
+        className="hash-link"
+        aria-label={`Link to ${name}`}
+        data-astro-reload=""
+      >
+        #
+      </a>
+    </Tag>
+  );
+};

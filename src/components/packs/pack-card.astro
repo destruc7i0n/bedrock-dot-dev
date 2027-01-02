@@ -28,7 +28,8 @@ const resourcesText = t("component.packs_page.resources_link");
 let title = versionName;
 let border = "border-gray-200 dark:border-transparent";
 if (versionData.t && TAG_STYLES[versionData.t]) {
-  border = TAG_STYLES[versionData.t].border;
+  const styles = TAG_STYLES[versionData.t];
+  border = `${styles.border} ${styles.darkBackground}`;
   title = `${title} (${t(TAG_TRANSLATION_KEYS[versionData.t])})`;
 }
 ---

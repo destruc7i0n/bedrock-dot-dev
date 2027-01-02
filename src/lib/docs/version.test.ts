@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 
 import { getDocumentDescription, getDocumentTitle } from "../seo";
+import { Tag } from "../types";
 import { getLink } from "../util";
 import { resolveFileName } from "../versions/helpers";
 import { processDoc } from "./process";
 import { readDocSource } from "./read";
+import { getTaggedFiles } from "./tagged";
 
 test("archive metadata uses the selected release when the source has an older version", async () => {
   const doc = { major: "1.21.0.0", minor: "1.21.80.25", file: "Entities" };
@@ -39,4 +41,27 @@ test("switching versions uses the destination's spelling before falling back", (
   expect(resolveFileName("MoLang", ["Blocks", "Molang"])).toBe("Molang");
   expect(resolveFileName("Molang", ["Blocks", "MoLang"])).toBe("MoLang");
   expect(resolveFileName("Volumes", ["Blocks", "Molang"])).toBe("Blocks");
+});
+
+test("collection aliases share a page and preserve the archive's filename ordering", () => {
+  const version = { major: "1.27.0.0", minor: "1.27.0.22" };
+  const pages = ["a", "MoLang", "Item", "Item Foo", "Client Biomes"].map(
+    (file) => ({
+      ...version,
+      file,
+      tags: [Tag.Stable, Tag.Beta],
+    }),
+  );
+  const grouped = getTaggedFiles([
+    ...pages,
+    { ...version, minor: "1.27.0.20", file: "Old", tags: [] },
+  ]);
+  expect(grouped.stable).toEqual({
+    ...version,
+    files: ["Client Biomes", "Item Foo", "Item", "MoLang", "a"],
+  });
+  expect(grouped.beta).toEqual(grouped.stable);
+  expect(() =>
+    getTaggedFiles(pages.map((page) => ({ ...page, tags: [Tag.Stable] }))),
+  ).toThrow("Missing stable or beta docs");
 });

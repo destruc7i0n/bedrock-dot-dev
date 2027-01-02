@@ -1,5 +1,6 @@
 ---
-import { cn } from "@lib/cn";
+import { clsx } from "clsx";
+
 import { t } from "@lib/i18n";
 
 import LanguageSelect from "./language-select.astro";
@@ -23,7 +24,7 @@ const darkClass = "bg-gray-50 dark:" + darkClassName;
 ---
 
 <div
-  class={cn(
+  class={clsx(
     "w-full py-12 px-4 overflow-hidden sm:px-6 lg:px-8",
     { [darkClass]: dark },
     { "border-t border-gray-200 dark:border-dark-gray-800": outline },

@@ -2,8 +2,7 @@ import type React from "react";
 import { forwardRef, memo } from "react";
 
 import { MagnifyingGlassIcon } from "@heroicons/react/24/solid";
-
-import { cn } from "@lib/cn";
+import { clsx } from "clsx";
 
 type Props = {
   placeHolder: string;
@@ -13,7 +12,7 @@ type Props = {
 };
 
 const baseButtonClasses =
-  "block cursor-pointer rounded-md border border-gray-300 bg-white text-left leading-4 text-gray-400 transition-colors hover:border-gray-400 hover:bg-gray-50 focus:border-blue-300 focus:outline-hidden focus:ring focus:ring-blue-200/50 dark:border-dark-gray-800 dark:bg-dark-gray-900 dark:text-gray-400 dark:hover:border-dark-gray-700 dark:hover:bg-dark-gray-800";
+  "cursor-pointer border border-gray-300 bg-white text-left leading-4 text-gray-400 transition-colors hover:border-gray-400 hover:bg-gray-50 focus:border-blue-300 focus:outline-hidden focus:ring focus:ring-blue-200/50 dark:border-dark-gray-800 dark:bg-dark-gray-900 dark:text-gray-400 dark:hover:border-dark-gray-700 dark:hover:bg-dark-gray-800";
 
 const DocSearchButton = forwardRef<HTMLButtonElement, Props>(
   ({ placeHolder, size = "md", onClick, onKeyDown }, ref) => {
@@ -23,7 +22,7 @@ const DocSearchButton = forwardRef<HTMLButtonElement, Props>(
         <button
           ref={ref}
           type="button"
-          className={cn(baseButtonClasses, "flex rounded-lg p-1.5")}
+          className={clsx(baseButtonClasses, "flex rounded-lg p-1.5")}
           onClick={onClick}
           onKeyDown={onKeyDown}
         >
@@ -37,13 +36,13 @@ const DocSearchButton = forwardRef<HTMLButtonElement, Props>(
     return (
       <div className="relative w-full rounded-lg">
         <div
-          className={cn(
+          className={clsx(
             "pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5",
             size === "lg" && "lg:pl-3",
           )}
         >
           <MagnifyingGlassIcon
-            className={cn(
+            className={clsx(
               "h-4 w-4 text-gray-600 dark:text-white",
               size === "lg" && "lg:h-5 lg:w-5",
             )}
@@ -52,9 +51,9 @@ const DocSearchButton = forwardRef<HTMLButtonElement, Props>(
         <button
           ref={ref}
           type="button"
-          className={cn(
+          className={clsx(
             baseButtonClasses,
-            "w-full pl-8",
+            "block w-full rounded-md pl-8",
             size === "lg" ? "py-3 lg:py-4 lg:pl-10" : "py-2",
           )}
           onClick={onClick}

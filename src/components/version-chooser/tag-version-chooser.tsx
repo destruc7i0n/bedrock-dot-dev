@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { FunctionComponent } from "react";
 
-import { cn } from "@lib/cn";
-import { TAG_STYLES } from "@lib/constants/tag-styles";
+import { clsx } from "clsx";
+
+import { getSelectClassName } from "@lib/constants/tag-styles";
 import { Tag } from "@lib/types";
 import { useAppTranslation } from "@lib/use-app-translation";
 
@@ -24,17 +25,7 @@ const TagVersionChooser: FunctionComponent<VersionSelectorProps> = ({
 
   useEffect(updateVersion, [version, tags, setMajor, setMinor]);
 
-  const selectClassName = cn(
-    "w-full rounded-md leading-5 text-black focus:border-blue-300 focus:ring focus:ring-blue-200/50",
-    TAG_STYLES[version]
-      ? [
-          TAG_STYLES[version].border,
-          "font-medium",
-          "dark:bg-dark-gray-900",
-          "dark:text-gray-200",
-        ]
-      : "border-gray-300 dark:border-dark-gray-800 dark:bg-dark-gray-900 dark:text-gray-200",
-  );
+  const selectClassName = clsx("leading-5", getSelectClassName(version));
 
   return (
     <div className="mb-2 w-full">
