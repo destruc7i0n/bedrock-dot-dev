@@ -1,0 +1,3 @@
+[test]
+# These need a built site, so only test:docs runs them.
+pathIgnorePatterns = ["scripts/docs/{verify,chrome}.test.ts"]

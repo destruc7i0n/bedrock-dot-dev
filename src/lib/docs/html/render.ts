@@ -1,6 +1,6 @@
 import { getVersionParts } from "../../versions/helpers";
+import { highlightCode } from "../highlight";
 import type { DocIdentity } from "../types";
-import { highlightCode } from "./highlight";
 import type { Edit, ParsedDoc } from "./parse";
 
 export type Format = "display" | "markdown";

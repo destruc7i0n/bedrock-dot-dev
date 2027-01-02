@@ -1,0 +1,49 @@
+---
+import type { SidebarStructureElement } from "@lib/docs/types";
+import { t } from "@lib/i18n";
+
+interface Props {
+  elements: SidebarStructureElement[];
+}
+
+const { elements } = Astro.props;
+const namespace = "minecraft:";
+const href = (id: string) => `#${encodeURIComponent(id)}`;
+---
+
+<module-nav>
+  <ul class="nav border-b border-gray-200 pr-1 pl-4 dark:border-dark-gray-800">
+    {elements.map(({ id, title, fields }) => (
+      <li class="my-1">
+        <a
+          class:list={["sidebar-id", { "has-fields": fields?.length }]}
+          href={href(id)}
+          data-astro-reload
+        >
+          {title.startsWith(namespace) ? <><span>{namespace}</span>{title.slice(namespace.length)}</> : title}
+        </a>
+        {!!fields?.length && (
+          <details>
+            <summary
+              aria-label={t("component.sidebar.fields_title", { name: title })}
+            />
+            <ul>
+              {fields.map((field) => (
+                <li>
+                  <a
+                    class="sidebar-id"
+                    href={href(field.id)}
+                    title={`${title}.${field.title}`}
+                    data-astro-reload
+                  >
+                    {field.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </li>
+    ))}
+  </ul>
+</module-nav>

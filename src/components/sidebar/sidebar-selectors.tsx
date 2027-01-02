@@ -3,8 +3,9 @@ import { navigate } from "astro:transitions/client";
 import { memo, useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FunctionComponent } from "react";
 
-import { cn } from "@lib/cn";
-import { TAG_STYLES } from "@lib/constants/tag-styles";
+import { clsx } from "clsx";
+
+import { getSelectClassName } from "@lib/constants/tag-styles";
 import { getVersionTag } from "@lib/tags/util";
 import type { Tag, TagsResponse } from "@lib/types";
 import { useAppTranslation } from "@lib/use-app-translation";
@@ -72,17 +73,7 @@ const SidebarSelectors: FunctionComponent<Props> = ({
 
   const currentTag = tags ? getVersionTag([major, minor], tags) : tag;
 
-  const versionSelectClassName = cn(
-    "block w-full rounded-md leading-4 text-black focus:border-blue-300 focus:ring focus:ring-blue-200/50",
-    currentTag && TAG_STYLES[currentTag]
-      ? [
-          TAG_STYLES[currentTag].border,
-          "font-medium",
-          "dark:bg-dark-gray-900",
-          "dark:text-gray-200",
-        ]
-      : "border-gray-300 dark:border-dark-gray-800 dark:bg-dark-gray-900 dark:text-gray-200",
-  );
+  const sizeClassName = "block leading-4 lg:pr-8 lg:text-sm";
 
   const options = useMemo(() => {
     if (!versions || !tags)
@@ -145,8 +136,8 @@ const SidebarSelectors: FunctionComponent<Props> = ({
   };
 
   return (
-    <div className="flex flex-row">
-      <div className="w-1/2">
+    <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
+      <div className="lg:w-1/2">
         <label
           className="sr-only mb-1 block text-sm font-bold"
           htmlFor="version"
@@ -158,12 +149,12 @@ const SidebarSelectors: FunctionComponent<Props> = ({
           disabled={!versions}
           id="version"
           onChange={onVersionChange}
-          className={versionSelectClassName}
+          className={clsx(sizeClassName, getSelectClassName(currentTag))}
         >
           {options}
         </select>
       </div>
-      <div className="ml-4 w-1/2">
+      <div className="lg:w-1/2">
         <label className="sr-only mb-1 block text-sm font-bold" htmlFor="file">
           {translate("component.sidebar.file_title")}
         </label>
@@ -173,7 +164,7 @@ const SidebarSelectors: FunctionComponent<Props> = ({
             disabled={!versions}
             id="file"
             onChange={onFileChange}
-            className="block w-full rounded-md border-gray-300 leading-4 text-black focus:border-blue-300 focus:ring focus:ring-blue-200/50 dark:border-dark-gray-800 dark:bg-dark-gray-900 dark:text-gray-200"
+            className={clsx(sizeClassName, getSelectClassName())}
           >
             {files.map((file) => (
               <option key={`file-${file}`} value={file}>

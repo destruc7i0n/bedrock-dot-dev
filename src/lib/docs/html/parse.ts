@@ -1,8 +1,8 @@
 import { Parser } from "htmlparser2";
 
+import type { CodeLanguage } from "../highlight";
 import type { Heading } from "../types";
 import { assignAnchors } from "./anchors";
-import type { CodeLanguage } from "./highlight";
 import { Tables, type IndexGroup } from "./tables";
 
 type Range = { start: number; end: number };

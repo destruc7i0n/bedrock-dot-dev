@@ -1,6 +1,6 @@
 import { GITHUB_API_URL } from "./constants";
 
-export interface GithubReleasePartial {
+interface GithubReleasePartial {
   tag_name: string;
   name: string;
   published_at: string;

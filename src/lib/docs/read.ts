@@ -3,8 +3,8 @@ import { join } from "path";
 
 import type { Locale } from "../i18n";
 import { DOCS_SUBMODULE_PATH, PROCESSED_DOCS_PATH } from "./constants";
-import { getProcessedDocPath } from "./paths";
-import type { DocIdentity, ProcessedDoc } from "./types";
+import { getMetadataPath, getModulePath, getProcessedDocPath } from "./paths";
+import type { DocIdentity, DocInput, ProcessedDoc } from "./types";
 
 export async function readDocSource(
   { major, minor, file }: DocIdentity,
@@ -29,6 +29,26 @@ export async function readDocSource(
   }
 }
 
+export async function readDocInput(
+  doc: DocIdentity,
+  sourceDir = DOCS_SUBMODULE_PATH,
+): Promise<DocInput> {
+  const html = await readDocSource(doc, sourceDir);
+  try {
+    const path = join(sourceDir, getModulePath(doc));
+    const module = await readFile(path, "utf-8");
+    const extra = getMetadataPath(doc);
+    const metadata =
+      extra &&
+      (await readFile(join(sourceDir, extra), "utf-8").catch(() => undefined));
+    return { html, module, ...(metadata && { metadata }) };
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT") return { html };
+    return { html, fallbackReason: `unreadable module (${code})` };
+  }
+}
+
 export async function readProcessedDoc(
   doc: DocIdentity,
   locale: Locale,
@@ -44,7 +64,7 @@ export async function readProcessedDoc(
       processed.major !== doc.major ||
       processed.minor !== doc.minor ||
       processed.file !== doc.file ||
-      typeof processed.html !== "string" ||
+      (typeof processed.html !== "string" && !processed.article?.page) ||
       !Array.isArray(processed.headings) ||
       !processed.sidebar ||
       typeof processed.sidebar !== "object" ||

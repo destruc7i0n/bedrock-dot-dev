@@ -1,7 +1,8 @@
 import type { FunctionComponent } from "react";
 
-import { cn } from "@lib/cn";
-import { TAG_STYLES } from "@lib/constants/tag-styles";
+import { clsx } from "clsx";
+
+import { getSelectClassName } from "@lib/constants/tag-styles";
 import { getVersionTag } from "@lib/tags/util";
 import type { TagsResponse } from "@lib/types";
 import { useAppTranslation } from "@lib/use-app-translation";
@@ -32,29 +33,7 @@ const SpecificVersionChooser: FunctionComponent<VersionSelectorProps> = ({
 
   const currentTag = getVersionTag([major, minor], tags);
 
-  const majorSelectClassName = cn(
-    "w-full rounded-md leading-5 text-black focus:border-blue-300 focus:ring focus:ring-blue-200/50",
-    currentTag && TAG_STYLES[currentTag]
-      ? [
-          TAG_STYLES[currentTag].border,
-          "font-medium",
-          "dark:bg-dark-gray-900",
-          "dark:text-gray-200",
-        ]
-      : "border-gray-300 dark:border-dark-gray-800 dark:bg-dark-gray-900 dark:text-gray-200",
-  );
-
-  const minorSelectClassName = cn(
-    "w-full rounded-md leading-5 text-black focus:border-blue-300 focus:ring focus:ring-blue-200/50",
-    currentTag && TAG_STYLES[currentTag]
-      ? [
-          TAG_STYLES[currentTag].border,
-          "font-medium",
-          "dark:bg-dark-gray-900",
-          "dark:text-gray-200",
-        ]
-      : "border-gray-300 dark:border-dark-gray-800 dark:bg-dark-gray-900 dark:text-gray-200",
-  );
+  const selectClassName = clsx("leading-5", getSelectClassName(currentTag));
 
   return (
     <>
@@ -64,7 +43,7 @@ const SpecificVersionChooser: FunctionComponent<VersionSelectorProps> = ({
         </label>
         <select
           id="major"
-          className={majorSelectClassName}
+          className={selectClassName}
           value={major}
           onChange={({ target: { value } }) => setMajor(value)}
         >
@@ -81,7 +60,7 @@ const SpecificVersionChooser: FunctionComponent<VersionSelectorProps> = ({
         </label>
         <select
           id="minor"
-          className={minorSelectClassName}
+          className={selectClassName}
           value={minor}
           onChange={({ target: { value } }) => setMinor(value)}
         >

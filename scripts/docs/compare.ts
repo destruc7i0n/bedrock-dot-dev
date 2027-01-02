@@ -2,55 +2,21 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { Parser } from "htmlparser2";
-
 import { PROCESSED_DOCS_PATH } from "@lib/docs/constants";
+import { sidebarLinks } from "@lib/docs/modules/output";
+import { getHtml } from "@lib/docs/modules/render";
+import { getDocKey } from "@lib/docs/paths";
 import type { ProcessedDoc } from "@lib/docs/types";
+import { Locale } from "@lib/i18n";
+import { listDocs } from "@lib/versions/list";
+
+import { inspect, keepsAll, words } from "./loss";
 
 const baseline = process.argv[2];
 if (!baseline) throw new Error("Pass the previous processed docs directory");
 
-function inspect(html: string) {
-  const anchors: string[] = [];
-  const targets = new Set<string>();
-  const samples: string[] = [];
-  let code: string | undefined;
-  let text = "";
-  let textareas = 0;
-  new Parser({
-    onopentag(name, attrs) {
-      if (attrs.id) targets.add(attrs.id);
-      if (
-        attrs.id &&
-        ((name === "a" && attrs.class === "anchor") ||
-          ["h1", "h2", "h3", "h4", "h5", "h6"].includes(name))
-      ) {
-        anchors.push(attrs.id);
-      }
-      if (name === "pre") code = "";
-      if (name === "textarea") textareas++;
-    },
-    ontext(value) {
-      if (code !== undefined) code += value;
-      else text += value;
-    },
-    onclosetag(name) {
-      if (name === "pre" && code !== undefined) {
-        samples.push(code);
-        code = undefined;
-      }
-    },
-  }).end(html);
-  return { text, anchors, samples, textareas, targets };
-}
-
 function ids(doc: ProcessedDoc) {
-  return new Set(
-    Object.values(doc.sidebar).flatMap(({ header, elements }) => [
-      header.id,
-      ...elements.map((e) => e.id),
-    ]),
-  );
+  return new Set(sidebarLinks(Object.values(doc.sidebar)).map(({ id }) => id));
 }
 
 function duplicates(doc: ProcessedDoc) {
@@ -70,34 +36,55 @@ const totals = {
   missingTargetsBefore: 0,
   missingTargetsAfter: 0,
 };
+const tagged = new Set(
+  (await listDocs(Locale.English))
+    .filter(({ tags }) => tags.length)
+    .map((page) => `${getDocKey(page)}.json`),
+);
+const losses = [
+  ["text", "lostText"],
+  ["anchors", "lostAnchors"],
+  ["links", "lostLinks"],
+  ["samples", "lostSamples"],
+] as const;
 const differences: Record<string, string[]> = {};
 const paths = (cwd: string) =>
   [...new Bun.Glob("*/*/*/*.json").scanSync({ cwd })].sort();
 const files = paths(baseline);
-if (!files.length || !isDeepStrictEqual(files, paths(PROCESSED_DOCS_PATH)))
-  throw new Error("Expected matching non-empty archive paths");
+if (!files.length) throw new Error("The previous docs directory is empty");
+const current = new Set(paths(PROCESSED_DOCS_PATH));
+const missing = files.filter((path) => !current.has(path));
+if (missing.length) throw new Error(`Missing pages: ${missing.join(", ")}`);
 for (const path of files) {
   const read = (dir: string): ProcessedDoc =>
     JSON.parse(readFileSync(join(dir, path), "utf8"));
   const before = read(baseline);
   const after = read(PROCESSED_DOCS_PATH);
-  const old = inspect(before.html);
-  const next = inspect(after.html);
+  const old = inspect(getHtml(before));
+  const next = inspect(getHtml(after));
   totals.files++;
   totals.anchors += old.anchors.length;
   totals.samples += old.samples.length;
   totals.duplicatesBefore += duplicates(before);
   totals.duplicatesAfter += duplicates(after);
   const record = (key: string) => (differences[key] ??= []).push(path);
-  for (const key of ["text", "anchors", "samples"] as const) {
-    if (!isDeepStrictEqual(old[key], next[key])) record(key);
+  for (const [key, lost] of losses) {
+    if (!keepsAll(old[key], next[key])) record(lost);
+    else if (next[key].length > old[key].length) record(`${key}Added`);
   }
+  if (
+    before.markdown &&
+    (after.markdown || tagged.has(path)) &&
+    !keepsAll(words(before.markdown), words(after.markdown ?? ""))
+  )
+    record("lostMarkdown");
   for (const key of ["title", "headings", "sidebar"] as const) {
     if (!isDeepStrictEqual(before[key], after[key])) record(key);
   }
   const oldIds = ids(before),
     newIds = ids(after);
-  if ([...oldIds].some((id) => !newIds.has(id))) record("lostIds");
+  if ([...oldIds, ...old.targets].some((id) => !next.targets.has(id)))
+    record("lostIds");
   if ([...newIds].some((id) => !oldIds.has(id))) record("addedIds");
   for (const id of oldIds)
     if (!old.targets.has(id)) totals.missingTargetsBefore++;
@@ -113,8 +100,8 @@ console.log(JSON.stringify({ totals, differences }, null, 2));
 if (
   totals.duplicatesAfter ||
   totals.missingTargetsAfter ||
-  ["text", "lostIds", "anchors", "samples", "textareas"].some(
-    (k) => differences[k],
+  Object.keys(differences).some(
+    (key) => key.startsWith("lost") || key === "textareas",
   )
 )
   process.exitCode = 1;

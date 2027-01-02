@@ -11,32 +11,6 @@ export enum Locale {
   English = "en",
 }
 
-type RepositoryData = {
-  [key in Locale]: {
-    name: string;
-    tag: string;
-  };
-};
-
-const REPOSITORIES: RepositoryData = {
-  [Locale.English]: {
-    name: "bedrock-dot-dev/docs",
-    tag: "master",
-  },
-};
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const getLocale = (_locale?: string): Locale => {
-  // Currently only English is supported
-  // Add more cases here when more locales are added
-  return Locale.English;
-};
-
-export const getRepository = (locale: Locale) => {
-  if (Object.keys(REPOSITORIES).includes(locale)) return REPOSITORIES[locale];
-  return REPOSITORIES[Locale.English];
-};
-
 export interface BedrockVersionsByLocale {
   [key: string]: Locale[];
 }
@@ -85,9 +59,6 @@ export const ensureI18n = () => {
 
   return i18n;
 };
-
-export const changeLocale = (locale: Locale) =>
-  ensureI18n().changeLanguage(locale);
 
 export const t = (key: string, options: TOptions = {}) => {
   return ensureI18n().t(key, options);

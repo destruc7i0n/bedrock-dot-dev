@@ -1,5 +1,12 @@
 import type { BedrockVersions } from "./types";
 
+// The archive sorts whole paths, including the extension: e.g. "Item Foo.html"
+// comes before "Item.html". The first file is also the chooser's fallback.
+export function compareDocFiles(a: string, b: string) {
+  if (a === b) return 0;
+  return `${a}.html` < `${b}.html` ? -1 : 1;
+}
+
 export const areVersionsEqual = (a: string[], b: string[]) =>
   a[0] === b[0] && a[1] === b[1];
 

@@ -5,13 +5,12 @@ import { join } from "path";
 import { Tinypool } from "tinypool";
 
 import { DOCS_SUBMODULE_PATH, PROCESSED_DOCS_PATH } from "@lib/docs/constants";
-import { getProcessedDocPath } from "@lib/docs/paths";
+import { getDocKey, getProcessedDocPath } from "@lib/docs/paths";
 
 import type { DocDigests, DocJob } from "./cache";
 import {
   DOCS_CACHE_PATH,
   DOCS_DIGESTS_FILE,
-  getDocKey,
   getProcessingDigest,
   hasCachedDocs,
   pruneCache,
@@ -21,7 +20,7 @@ import type { WorkerRequest, WorkerResult } from "./worker";
 
 const DEFAULT_MAX_WORKERS = 4;
 
-export interface ProcessDocsOptions {
+interface ProcessDocsOptions {
   sourceDir?: string;
   outputDir?: string;
   cacheDir?: string;
@@ -29,10 +28,11 @@ export interface ProcessDocsOptions {
   processingDigest?: string;
 }
 
-export interface ProcessDocsResult {
+interface ProcessDocsResult {
   digests: DocDigests;
   cached: number;
   processed: number;
+  modules: number;
 }
 
 export function resolveWorkerCount(value?: string): number {
@@ -65,6 +65,19 @@ const pruneOutputs = async (dir: string, expected: Set<string>) => {
   }
   return kept;
 };
+
+function reportFallbacks(jobs: DocJob[], results: WorkerResult[]) {
+  const pages = Map.groupBy(
+    jobs.map((job, i) => ({ job, reason: results[i].fallbackReason })),
+    ({ reason }) => reason,
+  );
+  for (const [reason, group] of pages) {
+    if (reason === undefined) continue;
+    const names = group.slice(0, 5).map(({ job }) => getDocKey(job));
+    const more = group.length > 5 ? ` and ${group.length - 5} more` : "";
+    console.warn(`Falling back for ${names.join(", ")}${more}: ${reason}`);
+  }
+}
 
 export async function processDocs(
   jobs: DocJob[],
@@ -136,8 +149,10 @@ export async function processDocs(
       throw new Error("Duplicate documentation jobs");
     await writeFileAtomic(digestsPath, JSON.stringify(digests));
     await pruneCache(cacheDir, Object.values(digests));
+    reportFallbacks(jobs, results);
     const cached = results.filter((result) => result.cached).length;
-    return { digests, cached, processed: jobs.length - cached };
+    const modules = results.filter(({ module }) => module).length;
+    return { digests, cached, processed: jobs.length - cached, modules };
   } finally {
     await pool.destroy();
   }

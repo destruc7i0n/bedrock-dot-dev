@@ -3,7 +3,7 @@ import * as path from "path";
 
 export const LASTMOD_FILE_PATH = "data/generated/lastmod.json";
 
-export type LastModified = Record<string, string>;
+type LastModified = Record<string, string>;
 
 let cached: LastModified | undefined;
 

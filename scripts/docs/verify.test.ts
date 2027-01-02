@@ -4,11 +4,14 @@ import { expect, test } from "bun:test";
 import { DomUtils, parseDocument, Parser } from "htmlparser2";
 
 import { LIVE_URL } from "@lib/constants/env";
-import { readDocSource } from "@lib/docs/read";
+import { readDocSource, readProcessedDoc } from "@lib/docs/read";
+import type { DocIdentity } from "@lib/docs/types";
 import { Locale } from "@lib/i18n";
 import { getTags } from "@lib/tags";
 import { bedrockVersionsInOrder } from "@lib/versions/helpers";
+import { compressVersions } from "@lib/versions/transform";
 
+import { findProblems } from "./problems";
 import { createDocsManifest } from "./scan";
 
 const site = ".vercel/output/static";
@@ -16,10 +19,15 @@ const versions = createDocsManifest().versions[Locale.English]!;
 const tags = await getTags(Locale.English);
 const index = await Bun.file(join(site, "llms.txt")).text();
 
-async function checkPage(directory: string, version: string) {
+test("the collection preserves version aliases, filename spelling and chooser order", async () => {
+  const navigation = await Bun.file(join(site, "static/versions.json")).json();
+  expect(navigation).toEqual({ versions: compressVersions(versions), tags });
+});
+
+async function checkPage(directory: string, doc: DocIdentity) {
   const path = join(directory, "index.html");
   const html = await Bun.file(path).text();
-  expect(html.includes(`"version":"${version}"`), path).toBe(true);
+  expect(html.includes(`"version":"${doc.minor}"`), path).toBe(true);
   const targets = new Map<string, number>();
   const links = new Set<string>();
   new Parser({
@@ -31,9 +39,9 @@ async function checkPage(directory: string, version: string) {
         targets.set(attrs.id, targets.size);
       }
       if (tag !== "a") return;
-      const classes = attrs.class?.split(" ");
-      const header = classes?.includes("sidebar-title");
-      if (!header && !classes?.includes("sidebar-id")) return;
+      const classes = attrs.class?.split(/\s+/) ?? [];
+      const header = classes.includes("sidebar-title");
+      if (!header && !classes.includes("sidebar-id")) return;
       const id = decodeURIComponent(attrs.href.slice(1));
       if (links.has(id))
         throw new Error(`${path}: duplicate sidebar item #${id}`);
@@ -55,7 +63,8 @@ async function checkPage(directory: string, version: string) {
 test("each sidebar follows the article and links to unique targets", async () => {
   for (const [major, minor, files] of bedrockVersionsInOrder(versions)) {
     for (const file of files) {
-      await checkPage(join(site, "docs", major, minor, file), minor);
+      const path = join(site, "docs", major, minor, file);
+      await checkPage(path, { major, minor, file });
     }
   }
 }, 180_000);
@@ -80,7 +89,10 @@ test("MoLang query names have working permalinks in every version", async () => 
     const html = await Bun.file(
       join(site, "docs", major, minor, file, "index.html"),
     ).text();
-    const links = DomUtils.getElementsByTagName("h4", parseDocument(html))
+    const links = DomUtils.getElementsByTagName(
+      (name) => /^h[1-6]$/.test(name),
+      parseDocument(html),
+    )
       .filter((h) => DomUtils.textContent(h).startsWith("query."))
       .map((h) => {
         const link = DomUtils.getElementsByTagName("a", h)[0];
@@ -122,7 +134,8 @@ for (const [tag, [major, minor]] of Object.entries(tags)) {
     expect(index).toContain(`(${minor})`);
     for (const file of versions[major][minor]) {
       const path = join(site, "docs", tag, file);
-      await checkPage(path, minor);
+      const doc = { major, minor, file };
+      await checkPage(path, doc);
       const md = await Bun.file(path + ".md").text();
       const [, metadata] = md.split("---\n", 2);
       expect(Bun.YAML.parse(metadata), path).toMatchObject({
@@ -131,7 +144,11 @@ for (const [tag, [major, minor]] of Object.entries(tags)) {
         channel: tag,
         source: `${LIVE_URL}/docs/${tag}/${encodeURIComponent(file)}`,
       });
-      const source = await readDocSource({ major, minor, file });
+      const processed = await readProcessedDoc(doc, Locale.English);
+      expect(typeof processed.markdown, path).toBe("string");
+      expect(md.endsWith("\n\n" + processed.markdown), path).toBe(true);
+      if (processed.article) continue;
+      const source = await readDocSource(doc);
       const fenced = new HTMLRewriter()
         .on("textarea", {
           element(e) {
@@ -145,3 +162,10 @@ for (const [tag, [major, minor]] of Object.entries(tags)) {
     }
   });
 }
+
+test("current pages use the new renderer and all of their data", async () => {
+  const releases = Object.values(tags).map(([major, minor]) =>
+    findProblems(major, minor, versions[major][minor]),
+  );
+  expect((await Promise.all(releases)).flat()).toEqual([]);
+});

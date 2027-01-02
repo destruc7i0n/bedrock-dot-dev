@@ -11,14 +11,14 @@
     "build:astro": "bunx --bun astro build",
     "start": "bunx --bun astro preview",
     "astro": "bunx --bun astro",
-    "test:docs": "bunx turbo run build:astro && bun test ./scripts/docs/verify.ts",
-    "check": "bun check --no-script --runExternalCode",
+    "test:docs": "bunx turbo run build:astro && bun test --path-ignore-patterns '' ./scripts/docs/verify.test.ts ./scripts/docs/chrome.test.ts",
+    "check": "bunx --bun astro sync && bun check --no-script --runExternalCode",
     "ping-indexnow": "bun scripts/ping-indexnow.ts",
     "update-docs": "git submodule update --init --recursive --remote",
     "postinstall": "bun run update-docs",
     "dev:astro": "bunx --bun astro dev",
     "docs:manifest": "bun scripts/docs/manifest.ts",
-    "docs:process": "bun scripts/docs/process.ts",
+    "docs:process": "NODE_ENV=production bun scripts/docs/process.ts",
     "docs:compare": "bun scripts/docs/compare.ts",
     "docs:lastmod": "bun scripts/docs/lastmod.ts",
     "sitemap": "bun scripts/generate-sitemap.ts"
@@ -41,7 +41,6 @@
     "react-dom": "19.3.1",
     "react-i18next": "^18.0.5",
     "sitemap": "^10.0.0",
-    "tailwind-merge": "3.7.3",
     "takumi-js": "^2.24.2"
   },
   "devDependencies": {

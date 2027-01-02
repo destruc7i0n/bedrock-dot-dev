@@ -8,6 +8,7 @@ import { getLastModified, lastModifiedFor } from "@lib/docs/lastmod";
 import { getTaggedFiles } from "@lib/docs/tagged";
 import { docPath } from "@lib/docs/urls";
 import { Locale } from "@lib/i18n";
+import { listDocs } from "@lib/versions/list";
 
 const main = async () => {
   const stream = new SitemapStream({ hostname: LIVE_URL });
@@ -15,7 +16,7 @@ const main = async () => {
   stream.write({ url: "/", changefreq: "weekly", priority: 0.8 });
   stream.write({ url: "/packs", changefreq: "weekly", priority: 0.5 });
 
-  const tagged = await getTaggedFiles(Locale.English);
+  const tagged = getTaggedFiles(await listDocs(Locale.English));
   const dates = getLastModified();
 
   for (const [tag, { major, minor, files }] of Object.entries(tagged)) {

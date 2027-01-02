@@ -1,8 +1,11 @@
+import type { ModuleArticle } from "./modules/model";
+
 export type Heading = { level: number; title: string };
 
 export interface SidebarStructureElement {
   title: string;
   id: string;
+  fields?: { title: string; id: string }[];
 }
 
 export interface SidebarStructureGroup {
@@ -18,8 +21,19 @@ export interface DocIdentity {
   file: string;
 }
 
-export interface ProcessedDoc extends DocIdentity {
+export interface DocInput {
   html: string;
+  module?: string;
+  metadata?: string;
+  fallbackReason?: string;
+}
+
+export interface ProcessedDoc extends DocIdentity {
+  fallbackReason?: string;
+  // Pages from modules have an article instead of HTML.
+  html?: string;
+  article?: ModuleArticle;
+  markdown?: string;
   headings: Heading[];
   sidebar: SidebarStructure;
   title: {

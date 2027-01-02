@@ -10,20 +10,18 @@
     "packs": {
       "website_title": "Packs",
       "website_description": "Minecraft Bedrock Template Behavior and Resource Packs archive",
-      "title": "Template Packs Archive",
-      "subtitle": "This is an archive of the default template packs provided by Mojang. The latest packs are available in Mojang's <bedrock-samples-repo>bedrock-samples</bedrock-samples-repo> GitHub repository. Older ones can be found in the <packs-repo>bedrock-dot-dev/packs</packs-repo> repository."
+      "title": "Template Packs Archive"
     },
     "not_found": {
       "message": "Page not found.",
       "home_link": "Go to the homepage"
     },
     "docs": {
-      "website_title_loading": "Loading...",
       "og_subtitle": "Documentation",
       "title_stable": "{title} – Minecraft Bedrock Documentation",
       "title_beta": "{title} – Minecraft Bedrock Preview Documentation",
       "title_version": "{title} – Minecraft Bedrock {version} Documentation",
-      "channel_stable": "stable release {version}",
+      "channel_stable": "stable version {version}",
       "channel_beta": "preview build {version}",
       "source_version": "This page is archived under {{archive}}. The original document lists version {{source}}.",
       "channel_version": "version {version}",
@@ -35,7 +33,7 @@
   },
   "component": {
     "packs_page": {
-      "behaviours_link": "Behaviours",
+      "behaviours_link": "Behaviors",
       "resources_link": "Resources"
     },
     "header": {
@@ -44,9 +42,13 @@
       "packs_link": "Packs",
       "discord_link": "Discord"
     },
+    "example": {
+      "copy": "Copy",
+      "copied": "Copied",
+      "selected": "Selected"
+    },
     "search": {
-      "title": "Search",
-      "focus_key": "(\"/\" to focus)"
+      "title": "Search"
     },
     "footer": {
       "credits_prefix": "Website by",
@@ -71,7 +73,7 @@
     },
     "sidebar": {
       "retry": "Retry",
-      "filter_title": "Filter",
+      "fields_title": "Fields of {{name}}",
       "version_title": "Version",
       "file_title": "File"
     }
