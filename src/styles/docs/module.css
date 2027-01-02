@@ -1074,13 +1074,6 @@ module-doc .docs-content .module-page {
   }
 }
 
-/* On phones, it would cover the default values while reading down. */
-@variant max-lg {
-  #back-to-top.scrolling-down {
-    @apply hidden;
-  }
-}
-
 .sidebar-group > summary {
   @apply z-1;
 }

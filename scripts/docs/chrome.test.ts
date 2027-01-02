@@ -328,7 +328,7 @@ test("the sidebar on a phone locks the page and still works after a link", async
 
 test("back to top shows after scrolling, also on the next page", async () => {
   const { view, open, run, count } = browser;
-  await open("stable/Blocks");
+  await open("stable/Blocks", 390);
   for (const path of ["/docs/stable/Item", "/docs/stable/Blocks"]) {
     await count("#back-to-top.visible", 0);
     await run(() => window.scrollTo({ top: 900, behavior: "instant" }));

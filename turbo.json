@@ -1,21 +1,8 @@
 {
   "$schema": "./node_modules/turbo/schema.json",
-  "cacheMaxSize": "10GB",
   "tasks": {
     "docs:manifest": {
-      "inputs": [
-        "data/docs/bedrock-dev-docs/**/*.html",
-        "scripts/docs/manifest.ts",
-        "scripts/docs/scan.ts",
-        "src/lib/docs/constants.ts",
-        "src/lib/i18n.ts",
-        "src/locales/**",
-        "src/lib/versions/types.ts",
-        "tsconfig.json"
-      ],
-      "outputs": ["public/static/docs.json"],
-      "outputLogs": "new-only",
-      "env": ["!PUBLIC_*"]
+      "cache": false
     },
     "docs:process": {
       "dependsOn": ["docs:manifest"],

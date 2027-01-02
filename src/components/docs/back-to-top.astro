@@ -43,8 +43,6 @@ import { ChevronUpIcon } from "@heroicons/react/20/solid";
 
 <script>
   class BackToTop extends HTMLElement {
-    private previous = window.scrollY;
-
     connectedCallback() {
       this.update();
       window.addEventListener("scroll", this.update);
@@ -56,11 +54,10 @@ import { ChevronUpIcon } from "@heroicons/react/20/solid";
     }
 
     private update = () => {
-      const current = window.scrollY;
-      const { classList } = this.querySelector("button")!;
-      classList.toggle("visible", current > 400);
-      classList.toggle("scrolling-down", current >= this.previous);
-      this.previous = current;
+      this.querySelector("button")!.classList.toggle(
+        "visible",
+        window.scrollY > 400,
+      );
     };
 
     private scrollToTop = () => {
