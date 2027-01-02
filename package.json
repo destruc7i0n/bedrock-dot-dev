@@ -20,8 +20,7 @@
     "docs:manifest": "bun scripts/docs/manifest.ts",
     "docs:process": "NODE_ENV=production bun scripts/docs/process.ts",
     "docs:compare": "bun scripts/docs/compare.ts",
-    "docs:lastmod": "bun scripts/docs/lastmod.ts",
-    "sitemap": "bun scripts/generate-sitemap.ts"
+    "docs:lastmod": "bun scripts/docs/lastmod.ts"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.13",

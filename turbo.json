@@ -25,13 +25,8 @@
     "docs:lastmod": {
       "cache": false
     },
-    "sitemap": {
-      "dependsOn": ["docs:manifest", "docs:lastmod"],
-      "cache": false,
-      "passThroughEnv": ["VERCEL_*"]
-    },
     "build:astro": {
-      "dependsOn": ["docs:process", "sitemap"],
+      "dependsOn": ["docs:process", "docs:lastmod"],
       "cache": false,
       "passThroughEnv": ["VERCEL_*", "R2_*", "NODE_ENV"]
     },

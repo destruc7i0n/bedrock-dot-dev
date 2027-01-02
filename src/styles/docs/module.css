@@ -1133,7 +1133,7 @@ module-nav {
 /* Without JavaScript, desktop readers use the sidebar's native lists. Phones
    show only the doc. */
 @variant noscript {
-  .navbar :is(#sidebar-toggle, astro-island),
+  .navbar :is(sidebar-toggle, astro-island),
   .sidebar > :not(sidebar-content) {
     @apply hidden;
   }

@@ -22,49 +22,27 @@ const themeScript = new Bun.Transpiler({
   target: "browser",
   minifyWhitespace: true,
 }).transformSync(`(() => {
-  let doc = document.documentElement;
   let media = matchMedia("(prefers-color-scheme: dark)");
 
-  let updateMeta = (theme, targetDoc) => {
-    let meta = (targetDoc || document).querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute("content", theme === "light" ? "#f9fafb" : "#18191a");
-    }
+  let apply = (doc) => {
+    let stored;
+    try { stored = localStorage.getItem("theme"); } catch (e) {}
+    let dark = stored === "dark" || (stored !== "light" && media.matches);
+    doc.documentElement.classList.toggle("dark", dark);
+    doc.documentElement.classList.toggle("light", !dark);
+    doc
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? "#18191a" : "#f9fafb");
   };
+  let update = () => apply(document);
 
-  let getTheme = () => media.matches ? "dark" : "light";
-
-  let setup = () => {
-    if (window.__t) return;
-
-    media.addEventListener("change", () => {
-      let stored = localStorage.getItem("theme");
-      if (!stored || stored === "system") {
-        let theme = getTheme();
-        doc.classList.remove("light", "dark");
-        doc.classList.add(theme);
-        updateMeta(theme);
-      }
-    });
-
-    window.__t = 1;
-  };
-
-  try {
-    let stored = localStorage.getItem("theme") || "system";
-    let theme = stored === "system" ? getTheme() : stored;
-    doc.classList.add(theme);
-    updateMeta(theme);
-    setup();
-
-    document.addEventListener("astro:before-swap", (event) => {
-      let stored = localStorage.getItem("theme") || "system";
-      let theme = stored === "system" ? getTheme() : stored;
-      event.newDocument.documentElement.classList.remove("light", "dark");
-      event.newDocument.documentElement.classList.add(theme);
-      updateMeta(theme, event.newDocument);
-    });
-  } catch (e) {}
+  update();
+  media.addEventListener("change", update);
+  window.addEventListener("storage", update);
+  document.addEventListener("theme-change", update);
+  document.addEventListener("astro:before-swap", (event) =>
+    apply(event.newDocument),
+  );
 })();`);
 ---
 

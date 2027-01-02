@@ -259,3 +259,82 @@ test("a linked field stays in view while the page opens, until the reader scroll
   await view.scroll(0, 100);
   expect(await resize(800)).not.toBe(top);
 });
+
+const navigate = (path: string) =>
+  browser.run(
+    (path) =>
+      new Promise<void>((resolve) => {
+        document.addEventListener("astro:page-load", () => resolve(), {
+          once: true,
+        });
+        const link = document.createElement("a");
+        link.href = path;
+        document.body.append(link);
+        link.click();
+      }),
+    path,
+  );
+
+test("the theme applies at once and stays on the next page", async () => {
+  const { open, run, count } = browser;
+  await open("stable/Blocks");
+  for (const theme of ["dark", "light"]) {
+    await run((theme) => {
+      const select =
+        document.querySelector<HTMLSelectElement>("mode-select select")!;
+      select.value = theme;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }, theme);
+    await count(`html.${theme}`, 1);
+    await navigate("/docs/stable/Item");
+    await count(`html.${theme}`, 1);
+    await count(`mode-select #icon-${theme}:not(.hidden)`, 1);
+    expect(
+      await run(
+        () =>
+          document.querySelector<HTMLSelectElement>("mode-select select")!
+            .value,
+      ),
+    ).toBe(theme);
+  }
+  await run(() => localStorage.removeItem("theme"));
+}, 30_000);
+
+test("the sidebar on a phone locks the page and still works after a link", async () => {
+  const { view, open, run, count } = browser;
+  const scroll = () => run(() => Math.round(window.scrollY));
+  await open("stable/Blocks", 390);
+  for (const path of ["/docs/stable/Item", "/docs/stable/Blocks"]) {
+    await run(() => window.scrollTo({ top: 900, behavior: "instant" }));
+    await view.click("#sidebar-toggle");
+    await count(".sidebar.open", 1);
+    await count('body[style*="fixed"]', 1);
+    await run(() =>
+      document.querySelector<HTMLElement>(".sidebar-mask")!.click(),
+    );
+    await count(".sidebar.open", 0);
+    await count('body[style*="fixed"]', 0);
+    expect(await scroll()).toBe(900);
+
+    await view.click("#sidebar-toggle");
+    await count(".sidebar.open", 1);
+    await navigate(path);
+    await count(".sidebar.open", 1);
+    await view.click("#sidebar-toggle");
+    await count('body[style*="fixed"]', 0);
+    expect(await scroll()).toBe(0);
+  }
+}, 30_000);
+
+test("back to top shows after scrolling, also on the next page", async () => {
+  const { view, open, run, count } = browser;
+  await open("stable/Blocks");
+  for (const path of ["/docs/stable/Item", "/docs/stable/Blocks"]) {
+    await count("#back-to-top.visible", 0);
+    await run(() => window.scrollTo({ top: 900, behavior: "instant" }));
+    await count("#back-to-top.visible", 1);
+    await view.click("#back-to-top");
+    await count("#back-to-top.visible", 0);
+    await navigate(path);
+  }
+}, 30_000);

@@ -14,7 +14,7 @@ interface Props {
 const { class: className } = Astro.props;
 ---
 
-<div class:list={["relative dark:text-gray-200", className]}>
+<mode-select class:list={["relative block dark:text-gray-200", className]}>
   <label class="sr-only mb-1 block text-sm font-bold" for="theme-mode-select">
     Mode Select
   </label>
@@ -42,79 +42,35 @@ const { class: className } = Astro.props;
       {t("component.color_theme_select.light")}
     </option>
   </select>
-</div>
+</mode-select>
 
 <script>
-  document.addEventListener("astro:page-load", () => {
-    const select = document.getElementById(
-      "theme-mode-select",
-    ) as HTMLSelectElement;
-    if (!select) return;
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-
-    const applyTheme = () => {
-      const theme = select.value;
-      const isDark =
-        theme === "dark" || (theme === "system" && mediaQuery.matches);
-
-      document.documentElement.classList.toggle("dark", isDark);
-      document.documentElement.classList.toggle("light", !isDark);
-
-      const color = isDark ? "#18191a" : "#f9fafb";
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", color);
-
-      document
-        .getElementById("icon-system")
-        ?.classList.toggle("hidden", theme !== "system");
-      document
-        .getElementById("icon-light")
-        ?.classList.toggle("hidden", theme !== "light");
-      document
-        .getElementById("icon-dark")
-        ?.classList.toggle("hidden", theme !== "dark");
-    };
-
-    const stored = localStorage.getItem("theme");
-    if (stored === "system" || stored === "light" || stored === "dark") {
-      select.value = stored;
-    } else {
-      select.value = "system";
+  class ModeSelect extends HTMLElement {
+    connectedCallback() {
+      this.update();
+      this.addEventListener("change", this.save);
+      window.addEventListener("storage", this.update);
     }
-    applyTheme();
 
-    const onChange = () => {
-      localStorage.setItem("theme", select.value);
-      applyTheme();
+    disconnectedCallback() {
+      window.removeEventListener("storage", this.update);
+    }
+
+    private update = () => {
+      const stored = localStorage.getItem("theme");
+      const theme = stored === "light" || stored === "dark" ? stored : "system";
+      this.querySelector("select")!.value = theme;
+      for (const icon of this.querySelectorAll("svg"))
+        icon.classList.toggle("hidden", icon.id !== `icon-${theme}`);
     };
 
-    const onSystemChange = () => {
-      if (select.value === "system") {
-        applyTheme();
-      }
+    private save = () => {
+      localStorage.setItem("theme", this.querySelector("select")!.value);
+      this.update();
+      // the script in head.astro applies it to the page
+      document.dispatchEvent(new Event("theme-change"));
     };
+  }
 
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === "theme" && e.newValue) {
-        select.value = e.newValue;
-        applyTheme();
-      }
-    };
-
-    select.addEventListener("change", onChange);
-    mediaQuery.addEventListener("change", onSystemChange);
-    window.addEventListener("storage", onStorage);
-
-    document.addEventListener(
-      "astro:before-preparation",
-      () => {
-        select.removeEventListener("change", onChange);
-        mediaQuery.removeEventListener("change", onSystemChange);
-        window.removeEventListener("storage", onStorage);
-      },
-      { once: true },
-    );
-  });
+  customElements.define("mode-select", ModeSelect);
 </script>

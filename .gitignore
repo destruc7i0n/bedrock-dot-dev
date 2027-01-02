@@ -7,7 +7,6 @@ node_modules
 .vercel
 dist/
 
-public/sitemap.xml
 public/static/docs.json
 
 .env*
