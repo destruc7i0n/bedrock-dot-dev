@@ -3,7 +3,7 @@ import { join } from "path";
 
 import type { Locale } from "../i18n";
 import { DOCS_SUBMODULE_PATH, PROCESSED_DOCS_PATH } from "./constants";
-import { getMetadataPath, getModulePath, getProcessedDocPath } from "./paths";
+import { getMetadataPaths, getModulePath, getProcessedDocPath } from "./paths";
 import type { DocIdentity, DocInput, ProcessedDoc } from "./types";
 
 export async function readDocSource(
@@ -37,11 +37,12 @@ export async function readDocInput(
   try {
     const path = join(sourceDir, getModulePath(doc));
     const module = await readFile(path, "utf-8");
-    const extra = getMetadataPath(doc);
-    const metadata =
-      extra &&
-      (await readFile(join(sourceDir, extra), "utf-8").catch(() => undefined));
-    return { html, module, ...(metadata && { metadata }) };
+    const metadata = await Promise.all(
+      getMetadataPaths(doc).map((extra) =>
+        readFile(join(sourceDir, extra), "utf-8").catch(() => undefined),
+      ),
+    );
+    return { html, module, ...(metadata.some(Boolean) && { metadata }) };
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
     if (code === "ENOENT") return { html };

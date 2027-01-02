@@ -7,11 +7,28 @@ import {
   type ModuleNode,
 } from "@lib/docs/modules/model";
 
+import { hashOf } from "./text";
+
 interface Props {
   node: ModuleNode;
   columns?: ModuleColumn[];
   field?: boolean;
 }
+
+const Type: FunctionComponent<ModuleNode> = ({ type, typeTarget }) => {
+  if (!typeTarget?.id) return <code>{type}</code>;
+  return (
+    <code>
+      <a
+        className="module-type-link"
+        href={hashOf(typeTarget.id)}
+        data-astro-reload=""
+      >
+        {type}
+      </a>
+    </code>
+  );
+};
 
 const Metadata: FunctionComponent<Props> = ({ node, columns = [], field }) => {
   if (!node.type && node.default === undefined) return null;
@@ -22,7 +39,7 @@ const Metadata: FunctionComponent<Props> = ({ node, columns = [], field }) => {
       {node.type && (
         <span>
           {hidden ? <strong className="sr-only">{type} </strong> : `${type} `}
-          <code>{node.type}</code>
+          <Type {...node} />
         </span>
       )}
       {node.default !== undefined && (

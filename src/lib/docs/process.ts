@@ -5,12 +5,15 @@ import { renderDocument, type Format } from "./html/render";
 import { buildSidebar } from "./html/sidebar";
 import { getTitle } from "./html/title";
 import { matchArchive } from "./modules/archive";
+import { readComponentData } from "./modules/component-data";
+import { componentSections } from "./modules/components";
 import { assertCoverage } from "./modules/coverage";
 import { enrichModule } from "./modules/enrich";
 import { ModuleError, readModule } from "./modules/input";
 import { renderModuleMarkdown } from "./modules/markdown";
 import { createModel, createOutline } from "./modules/model";
 import { renderModuleHtml } from "./modules/render";
+import { isComponentPage } from "./paths";
 import type { DocIdentity, DocInput, ProcessedDoc } from "./types";
 
 function getPage(parsed: ReturnType<typeof parseDocument>, doc: DocIdentity) {
@@ -52,7 +55,7 @@ function processModule(
   module: string,
   doc: DocIdentity,
   withMarkdown: boolean,
-  metadata?: string,
+  metadata?: DocInput["metadata"],
 ): ProcessedDoc {
   const parsed = parseDocument(html, doc.file);
   const page = getPage(parsed, doc);
@@ -66,6 +69,10 @@ function processModule(
   const outline = createOutline(doc.file, readModule(module, doc));
   const ids = matchArchive(parsed, article.start, outline.roots);
   const model = createModel(outline, {
+    supplements:
+      metadata && isComponentPage(doc.file)
+        ? componentSections(outline.page, doc, readComponentData(metadata))
+        : [],
     title: (parsed.headings[0]?.title ?? "").replace(/\s+/g, " "),
     notices: getNotices(parsed, index.start),
     sidebar: page.sidebar,
@@ -75,7 +82,8 @@ function processModule(
     ),
     reserved: targets.map(({ id }) => id),
   });
-  if (metadata !== undefined) enrichModule(model.page, metadata);
+  if (metadata?.[0] && !isComponentPage(doc.file))
+    enrichModule(model.page, metadata[0]);
   const markdown = withMarkdown ? renderModuleMarkdown(model) : undefined;
   const archive = { parsed, index, article, sidebar: page.sidebar };
   assertCoverage(archive, model, ids, renderModuleHtml(model), markdown);

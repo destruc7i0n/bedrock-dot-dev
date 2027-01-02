@@ -287,8 +287,15 @@ export function checkOutput(
       const label = columnLabel(columns, key);
       return collapse(`${plain(label)}${markdown ? ":" : ""} ${value}`);
     });
-    if (!markdown) for (const item of items) take("line", item, owner);
-    else if (items.length) take("line", items.join(" · "), owner);
+    if (!items.length) return;
+    const target = node.typeTarget?.id;
+    const links = target && node.type ? [linkKey(node.type, target)] : [];
+    references.push(...links);
+    if (markdown) take("line", items.join(" · "), owner, [], links);
+    else
+      items.forEach((item, i) =>
+        take("line", item, owner, [], i === 0 ? links : []),
+      );
   }
 
   function facts({ facts = [] }: ModuleNode, owner: Owner) {
@@ -324,8 +331,10 @@ export function checkOutput(
     const resumed =
       (examples.length || title) && resume(title || "Examples", owner);
     if (!resumed) line(title, owner);
-    for (const { name, text } of examples) {
+    for (const example of examples) {
+      const { name, text } = example;
       line(name, owner);
+      facts(example, owner);
       take("code", text.join("\n"), owner);
     }
   }

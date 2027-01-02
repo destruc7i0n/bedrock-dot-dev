@@ -15,7 +15,7 @@ import { dirname, join } from "path";
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
 import { getHtml } from "@lib/docs/modules/render";
-import { getDocKey, getMetadataPath, getModulePath } from "@lib/docs/paths";
+import { getDocKey, getMetadataPaths, getModulePath } from "@lib/docs/paths";
 import { processDoc } from "@lib/docs/process";
 import { readProcessedDoc } from "@lib/docs/read";
 import { Locale } from "@lib/i18n";
@@ -313,7 +313,7 @@ test("both formats fall back to HTML and report why, also from the cache", async
 test("block data only affects a page with a module", async () => {
   const doc = job("1.20.0.1", "Addons");
   await writeFile(sourcePath(doc), html("Addons"));
-  const path = join(sourceDir, getMetadataPath(doc)!);
+  const path = join(sourceDir, getMetadataPaths(doc)[0]);
   await mkdir(dirname(path), { recursive: true });
   const plain = await run([doc]);
   await writeFile(path, "{}");

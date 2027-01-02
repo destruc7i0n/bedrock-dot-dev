@@ -2,7 +2,9 @@ import { Fragment } from "react";
 import type { FunctionComponent } from "react";
 
 import { highlightSource } from "@lib/docs/highlight";
-import type { DocExample } from "@lib/docs/modules/input";
+import type { ModuleExample } from "@lib/docs/modules/model";
+
+import { Facts } from "./facts";
 
 const copyButton =
   '<button type="button" class="copy-snippet" title="Copy"></button>';
@@ -21,16 +23,16 @@ export const Code: FunctionComponent<{ source: string; role?: string }> = ({
   );
 };
 
-const sourceOf = ({ text }: DocExample) => text.join("\n");
+const sourceOf = ({ text }: ModuleExample) => text.join("\n");
 
-const isShort = (example?: DocExample) =>
+const isShort = (example?: ModuleExample) =>
   !!example && !example.name && !sourceOf(example).includes("\n");
 
-export const Examples: FunctionComponent<{ examples: DocExample[] }> = ({
+export const Examples: FunctionComponent<{ examples: ModuleExample[] }> = ({
   examples,
 }) => {
   // Short examples in a row share a list.
-  const groups: DocExample[][] = [];
+  const groups: ModuleExample[][] = [];
   for (const example of examples) {
     const previous = groups.at(-1);
     if (isShort(example) && isShort(previous?.[0])) previous!.push(example);
@@ -49,6 +51,7 @@ export const Examples: FunctionComponent<{ examples: DocExample[] }> = ({
     return (
       <Fragment key={i}>
         {example.name && <p>{example.name}</p>}
+        <Facts facts={example.facts} />
         <Code source={sourceOf(example)} />
       </Fragment>
     );

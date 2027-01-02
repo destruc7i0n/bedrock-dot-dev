@@ -9,6 +9,9 @@ import {
   type TextPart,
 } from "./model";
 
+const fragment = (id: string) =>
+  `#${encodeURIComponent(id).replaceAll("(", "%28").replaceAll(")", "%29")}`;
+
 const singleLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, " ").trim();
 
 function ticks(value: string, minimum: number) {
@@ -66,9 +69,7 @@ function factLine({ facts = [] }: ModuleNode) {
     .map(({ label, values, target }) => {
       const text = write([{ kind: "text", text: singleLine(label) }]);
       const name =
-        target === undefined
-          ? text
-          : `[${text}](#${encodeURIComponent(target).replaceAll("(", "%28").replaceAll(")", "%29")})`;
+        target === undefined ? text : `[${text}](${fragment(target)})`;
       const list = values.map((value) => codeSpan(singleLine(value)));
       return list.length ? `${name}: ${list.join(", ")}` : name;
     })
@@ -172,7 +173,10 @@ export function renderModuleMarkdown({
       const value = node[key];
       if (value === undefined || (key === "type" && !value)) return [];
       const label = columnLabel(columns, key);
-      return `${inline(label)}: ${codeSpan(singleLine(value))}`.trimEnd();
+      const target = key === "type" && node.typeTarget?.id;
+      const code = codeSpan(singleLine(value));
+      const text = target ? `[${code}](${fragment(target)})` : code;
+      return `${inline(label)}: ${text}`.trimEnd();
     });
     add(escapeStart(values.join(" · ")));
   }
@@ -199,8 +203,10 @@ export function renderModuleMarkdown({
     const resume = divided && (examples.length > 0 || !!title);
     if (resume) heading(owner, title || "Examples");
     else caption(title);
-    for (const { name, text } of examples) {
+    for (const example of examples) {
+      const { name, text } = example;
       add(paragraph(name ?? ""));
+      add(escapeStart(factLine(example)));
       const value = text.join("\n");
       add(fence(value, /^\s*[{["]/.test(value) ? "json" : ""));
     }
