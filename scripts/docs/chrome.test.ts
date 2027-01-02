@@ -108,6 +108,7 @@ test("names, default and allowed values are copied on click", async () => {
     const copied: string[] = [];
     navigator.clipboard.writeText = async (text) => void copied.push(text);
     const values = [
+      ".module-entry > * > .module-label",
       ".module-field .module-label",
       ".default > .module-value",
       ".module-long-default .copy-snippet",
@@ -127,21 +128,9 @@ test("names, default and allowed values are copied on click", async () => {
       ),
     };
   });
-  const [name, first, block, last] = shown;
-  expect(copied).toEqual([name, first, block, last!.slice(1, -1)]);
-  expect(marked).toEqual([true, true, true, true]);
-});
-
-test("clicking a component selects its whole name", async () => {
-  const { open, view, run } = browser;
-  await open("beta/Entities");
-  const name = await mark(".module-entry .module-label");
-  await view.click(name);
-  const [selected, label] = await run(() => [
-    getSelection()!.toString(),
-    document.querySelector("[data-test]")!.textContent,
-  ]);
-  expect(selected).toBe(label);
+  const [component, name, first, block, last] = shown;
+  expect(copied).toEqual([component, name, first, block, last!.slice(1, -1)]);
+  expect(marked).toEqual([true, true, true, true, true]);
 });
 
 test("strings are copied without the quotes they don't need", async () => {

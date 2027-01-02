@@ -220,10 +220,6 @@ module-doc .docs-content .module-page {
     --copy-icon: url("heroicons/16/solid/check.svg");
   }
 
-  .module-entry > * > .module-label {
-    @apply select-all;
-  }
-
   /* The icon sits after the value, so it doesn't cover short ones. */
   [role="button"] {
     @apply relative rounded-sm [--chip:var(--color-gray-200)] dark:[--chip:var(--color-dark-gray-800)];

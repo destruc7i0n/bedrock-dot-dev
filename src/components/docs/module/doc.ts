@@ -107,7 +107,7 @@ class ModuleDoc extends HTMLElement {
       window.addEventListener(input, this.unfollow, { signal, passive: true });
     document.addEventListener("click", this.followLink, early);
     for (const code of this.querySelectorAll<HTMLElement>(
-      ".module-value:not(button *), .module-field > :not(.module-meta) > .module-label",
+      ".module-value:not(button *), .module-field > :not(.module-meta) > .module-label, .module-label:has(> .module-namespace)",
     )) {
       code.tabIndex = 0;
       code.setAttribute("role", "button");
