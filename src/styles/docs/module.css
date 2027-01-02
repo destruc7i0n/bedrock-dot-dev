@@ -225,18 +225,48 @@ module-doc .docs-content .module-page {
     @apply relative rounded-sm [--chip:var(--color-gray-200)] dark:[--chip:var(--color-dark-gray-800)];
 
     &:is(.copied, :focus-visible, :hover) {
-      @apply z-1 -me-3.5 bg-(--chip) pe-3.5 ring-2 ring-(--chip);
+      @apply z-1 -me-[1.05em] bg-(--chip) pe-[1.05em] ring-2 ring-(--chip);
 
       &::after {
         content: "";
-        mask: var(--copy-icon) right / 0.7rem no-repeat;
-        @apply pointer-events-none absolute right-0 bottom-0 h-[1.35em] w-3.5 bg-current;
+        mask: var(--copy-icon) right / 0.85em no-repeat;
+        @apply pointer-events-none absolute right-0 bottom-0 h-[1.35em] w-[1.05em] bg-current;
       }
 
       /* The chip covers the link to the field. */
       + .hash-link {
         @apply opacity-0;
       }
+    }
+  }
+
+  /* The icon slides out of the name and pushes the link along, without moving
+     the text or wrapping a long name. The whole row opens it, so the link
+     stays put on the way there. */
+  .module-entry > * > [role="button"] {
+    @apply me-0 pe-[0.3em] transition-[margin,padding] duration-150 motion-reduce:transition-none;
+
+    &::after {
+      content: "";
+      mask: var(--copy-icon) right / 0.85em no-repeat;
+      @apply pointer-events-none absolute right-1 bottom-0 h-lh w-[1.05em] bg-current opacity-0 transition-opacity duration-150;
+    }
+
+    + .hash-link {
+      @apply ms-1.25 transition-[translate] duration-150 motion-reduce:transition-none;
+    }
+  }
+
+  .module-entry > :hover > [role="button"],
+  .module-entry > * > [role="button"]:is(.copied, :focus-visible) {
+    @apply -me-[1.1em] pe-[1.4em];
+
+    &::after {
+      @apply opacity-100;
+    }
+
+    + .hash-link {
+      @apply translate-x-[1.1em] opacity-100;
     }
   }
 
