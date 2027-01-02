@@ -1,4 +1,11 @@
 // Used only by prerendered pages: builds run on Bun, deployed functions on Node.
+import {
+  R2_ACCESS_KEY_ID_BEDROCK,
+  R2_BUCKET_NAME_BEDROCK,
+  R2_ENDPOINT_BEDROCK,
+  R2_SECRET_ACCESS_KEY_BEDROCK,
+} from "astro:env/server";
+
 import { S3Client } from "bun";
 
 import { PACKS_REPO } from "./constants/packs";
@@ -16,20 +23,20 @@ const VERSION = /(\d+\.\d+\.\d+\.\d+)/;
 
 const listArchivedPaths = async (): Promise<string[]> => {
   if (
-    !import.meta.env.R2_ACCESS_KEY_ID_BEDROCK ||
-    !import.meta.env.R2_SECRET_ACCESS_KEY_BEDROCK ||
-    !import.meta.env.R2_BUCKET_NAME_BEDROCK ||
-    !import.meta.env.R2_ENDPOINT_BEDROCK
+    !R2_ACCESS_KEY_ID_BEDROCK ||
+    !R2_SECRET_ACCESS_KEY_BEDROCK ||
+    !R2_BUCKET_NAME_BEDROCK ||
+    !R2_ENDPOINT_BEDROCK
   ) {
     return [];
   }
 
   const r2 = new S3Client({
     region: "auto",
-    endpoint: import.meta.env.R2_ENDPOINT_BEDROCK,
-    bucket: import.meta.env.R2_BUCKET_NAME_BEDROCK,
-    accessKeyId: import.meta.env.R2_ACCESS_KEY_ID_BEDROCK,
-    secretAccessKey: import.meta.env.R2_SECRET_ACCESS_KEY_BEDROCK,
+    endpoint: R2_ENDPOINT_BEDROCK,
+    bucket: R2_BUCKET_NAME_BEDROCK,
+    accessKeyId: R2_ACCESS_KEY_ID_BEDROCK,
+    secretAccessKey: R2_SECRET_ACCESS_KEY_BEDROCK,
   });
 
   try {

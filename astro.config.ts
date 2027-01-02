@@ -1,4 +1,4 @@
-import { defineConfig, fontProviders } from "astro/config";
+import { defineConfig, envField, fontProviders } from "astro/config";
 
 import react from "@astrojs/react";
 import vercel from "@astrojs/vercel";
@@ -15,6 +15,7 @@ export default defineConfig({
   },
   trailingSlash: "never",
   prefetch: true,
+  prerenderConflictBehavior: "error",
   integrations: [react(), vercelRedirects()],
   adapter: vercel(),
   build: {
@@ -28,6 +29,35 @@ export default defineConfig({
     server: {
       // vite rejects unknown Host headers
       allowedHosts: true,
+    },
+  },
+  env: {
+    schema: {
+      PUBLIC_GA_MEASUREMENT_ID: envField.string({
+        context: "client",
+        access: "public",
+        optional: true,
+      }),
+      R2_ACCESS_KEY_ID_BEDROCK: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
+      R2_SECRET_ACCESS_KEY_BEDROCK: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
+      R2_BUCKET_NAME_BEDROCK: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
+      R2_ENDPOINT_BEDROCK: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
     },
   },
   fonts: [
