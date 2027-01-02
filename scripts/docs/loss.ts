@@ -1,6 +1,7 @@
 import { Parser } from "htmlparser2";
 
-const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+import { isHeading } from "@lib/docs/headings";
+
 const INLINE = new Set([
   "a",
   "b",
@@ -33,7 +34,7 @@ export function inspect(html: string) {
       if (attrs.id) targets.add(attrs.id);
       if (
         attrs.id &&
-        ((name === "a" && attrs.class === "anchor") || HEADINGS.has(name))
+        ((name === "a" && attrs.class === "anchor") || isHeading(name))
       )
         anchors.push(attrs.id);
       if (attrs.href) links.push(attrs.href);

@@ -1,12 +1,16 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { ModuleError } from "./input";
+import { orList } from "../text";
+import type { DocInput } from "../types";
+import { ModuleError, parseJson } from "./input";
 
 export interface Schema {
   type?: string;
   title?: string;
-  items?: string;
-  valueType?: string;
+  // What an array or object holds.
+  of?: string;
+  // The limits of each value it holds, unless they have a name.
+  each?: Schema;
   description?: string;
   deprecated?: boolean;
   default?: unknown;
@@ -14,7 +18,6 @@ export interface Schema {
   required?: string[];
   oneOf?: Schema[];
   enum?: unknown[];
-  "x-underlying-type"?: string;
   minimum?: number;
   maximum?: number;
   exclusiveMinimum?: number;
@@ -29,18 +32,23 @@ export interface Schema {
 
 interface VanillaComponent {
   used_by?: string[];
-  fields?: string[];
   example?: { identifier: string; value: unknown };
 }
+
+type Source = Pick<ComponentData, "commit" | "entities">;
 
 export interface ComponentData {
   schemas: Record<string, Schema>;
   types?: Record<string, Schema>;
   vanilla?: Record<string, VanillaComponent>;
+  registered?: string[];
+  commit?: string;
+  // The file of each vanilla entity.
+  entities?: Record<string, string>;
 }
 
-type Nested = "items" | "properties" | "oneOf";
-interface JsonSchema extends Omit<Schema, Nested> {
+type Nested = "of" | "each" | "properties" | "oneOf";
+export interface JsonSchema extends Omit<Schema, Nested> {
   $ref?: string;
   items?: JsonSchema;
   additionalProperties?: JsonSchema | boolean;
@@ -49,10 +57,11 @@ interface JsonSchema extends Omit<Schema, Nested> {
   definitions?: Record<string, JsonSchema>;
 }
 
-const shown = [
+export const shownKeywords = [
   "type",
   "title",
   "description",
+  "deprecated",
   "default",
   "minimum",
   "maximum",
@@ -65,8 +74,10 @@ const shown = [
   "enum",
   "pattern",
   "multipleOf",
-  "x-underlying-type",
 ] as const;
+
+const hasDetails = (schema: Schema) =>
+  Object.keys(schema).some((key) => !["type", "of", "title"].includes(key));
 
 const mapValues = <T, U>(values: Record<string, T>, map: (value: T) => U) =>
   Object.fromEntries(Object.entries(values).map(([k, v]) => [k, map(v)]));
@@ -85,27 +96,35 @@ function readSchemas({
     return definitions[name];
   }
 
+  function nameOf(schema: JsonSchema): string | undefined {
+    const target = resolve(schema);
+    pending.add(target);
+    const { title, type, oneOf } = target;
+    if (title || type) return title || type;
+    const names = oneOf?.map(nameOf);
+    if (names?.every((name) => name !== undefined)) return `(${orList(names)})`;
+  }
+
   function field(schema: JsonSchema): Schema {
     const definition = resolve(schema);
     const all = { ...definition, ...schema };
     if (schema.$ref && (definition.properties || definition.oneOf))
       pending.add(definition);
     const result: Schema = Object.fromEntries(
-      shown.filter((key) => key in all).map((key) => [key, all[key]]),
+      shownKeywords.filter((key) => key in all).map((key) => [key, all[key]]),
     );
     const types = all.oneOf?.map((option) => resolve(option).type);
-    if (types?.length && types.every(Boolean))
-      result.type = [...new Set(types)].join(" or ");
-    if (typeof all.additionalProperties === "object") {
-      const { type } = resolve(all.additionalProperties);
-      if (type) result.valueType = type;
+    if (types?.length && types.every((type) => type !== undefined))
+      result.type = orList(types);
+    const inner = all.items ?? all.additionalProperties;
+    const name = typeof inner === "object" && nameOf(inner);
+    if (name) result.of = name;
+    if (typeof inner === "object" && !inner.$ref) {
+      const each = field(inner);
+      if (hasDetails(each)) result.each = each;
     }
-    if (all.type === "array" && all.items) {
-      const item = resolve(all.items);
-      pending.add(item);
-      const name = item.title || item.type;
-      if (name) result.items = name;
-    }
+    const options = schema.oneOf?.map(field);
+    if (options?.some(hasDetails)) result.oneOf = options;
     return result;
   }
 
@@ -126,8 +145,12 @@ function readSchemas({
   }
 
   const schemas: Record<string, Schema> = {};
+  const registered: string[] = [];
   for (const [name, entry] of Object.entries(properties)) {
-    if (!entry.$ref) continue;
+    if (!entry.$ref) {
+      registered.push(name);
+      continue;
+    }
     const schema = resolve(entry);
     schemas[name] = {
       ...describe(schema),
@@ -146,6 +169,7 @@ function readSchemas({
   }
   return {
     schemas,
+    registered,
     types: Object.fromEntries(
       [...types].filter(
         (entry): entry is [string, Schema] => entry[1] !== undefined,
@@ -154,19 +178,16 @@ function readSchemas({
   };
 }
 
-function parse<T>(source: string, name: string) {
-  try {
-    return JSON.parse(source) as T;
-  } catch {
-    throw new ModuleError(`invalid JSON in the ${name}`);
-  }
-}
-
-export function readComponentData([schemas, vanilla]: (
-  string | undefined
-)[]): ComponentData {
+export function readComponentData({
+  schemas,
+  vanilla,
+  source,
+}: NonNullable<DocInput["metadata"]>): ComponentData {
+  const parse = <T extends object>(source: string | undefined, name: string) =>
+    (source ? parseJson(source, name) : {}) as T;
   return {
-    ...readSchemas(schemas ? parse(schemas, "component schemas") : {}),
-    vanilla: vanilla ? parse(vanilla, "vanilla components") : {},
+    ...readSchemas(parse(schemas, "component schemas")),
+    vanilla: parse(vanilla, "vanilla components"),
+    ...parse<Source>(source, "source"),
   };
 }

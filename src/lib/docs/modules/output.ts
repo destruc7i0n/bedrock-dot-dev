@@ -1,13 +1,22 @@
 import { DomUtils, parseDocument as parseHtml } from "htmlparser2";
 
+import { headingLevels } from "../headings";
+import { collapse } from "../text";
 import type { SidebarStructure } from "../types";
 import { ModuleError, where } from "./input";
 import {
   columnLabel,
+  defaultBlock,
   descriptionParts,
+  fieldColumns,
   inlineParts,
+  isPicker,
+  markdownFacts,
+  namedType,
+  shortName,
+  showsColumns,
   type ModuleColumn,
-  type ModuleDocument,
+  type ModuleModel,
   type ModuleNode,
 } from "./model";
 
@@ -31,6 +40,12 @@ interface Cell {
   blocks: Block[];
 }
 
+interface Item {
+  text: string;
+  links: string[];
+  nested?: boolean;
+}
+
 const linkKey = (text: string, target: string) =>
   `${collapse(text)}\n${target}`;
 
@@ -44,10 +59,6 @@ const groupTags = new Set([
   ...["div", "section", "ul", "ol", "li", "p", "span"],
   ...["details", "summary", "module-values"],
 ]);
-
-export function collapse(text: string) {
-  return text.replace(/\s+/g, " ").trim();
-}
 
 function visibleText(node: Node): string {
   if (node.type === "text") return node.data;
@@ -83,7 +94,7 @@ function checkDisclosure(node: Element) {
     summary.name === "summary" &&
     summary.children.length === 1 &&
     summary.children[0].type === "tag" &&
-    /^h[2-6]$/.test(summary.children[0].name) &&
+    (headingLevels.get(summary.children[0].name) ?? 0) >= 2 &&
     body.length > 0 &&
     !DomUtils.findOne((e) => e.name === "details", body);
   if (!valid) throw new ModuleError("invalid disclosure");
@@ -121,9 +132,7 @@ function readBlocks(nodes: Node[], fences: string[]) {
       text += visibleText(node);
       ids.push(...getIds(node));
       for (const link of DomUtils.findAll(isLink, [node]))
-        links.push(
-          linkKey(visibleText(link), decodeFragment(link.attribs.href)),
-        );
+        links.push(linkKey(visibleText(link), linkTarget(link.attribs.href)));
       return;
     }
     flush(scope, prefix);
@@ -132,13 +141,14 @@ function readBlocks(nodes: Node[], fences: string[]) {
     if (name === "details") checkDisclosure(node);
     if (name === "summary" && parent?.name !== "details")
       throw new ModuleError("summary outside a disclosure");
-    if (/^h[1-6]$/.test(name)) {
+    const level = headingLevels.get(name);
+    if (level) {
       const block = { text: collapse(visibleText(node)), ids: getIds(node) };
       blocks.push({
         kind: "heading",
         ...block,
         scope,
-        level: Number(name[1]),
+        level,
         disclosure: parent?.name === "summary",
       });
     } else if (name === "pre" || attribs.class === "module-example") {
@@ -155,7 +165,12 @@ function readBlocks(nodes: Node[], fences: string[]) {
       });
     } else if (groupTags.has(name) || name === "td" || name === "th") {
       const inner = isScope(node) ? node : scope;
-      const mark = name === "li" ? "- " : name === "ul" ? "" : prefix;
+      const mark =
+        name === "li"
+          ? prefix + "- "
+          : name === "ul"
+            ? " ".repeat(prefix.length)
+            : prefix;
       for (const child of node.children) read(child, inner, mark);
       flush(inner, mark);
     } else throw new ModuleError("unexpected output element " + name);
@@ -192,20 +207,35 @@ function readBlocks(nodes: Node[], fences: string[]) {
 interface Owner {
   path: string[];
   scope?: object;
+  names?: string[];
+}
+
+// Keep the exact source between fences. Markdown-to-HTML conversion can
+// change whitespace, and an example can contain shorter runs of backticks.
+function readFences(markdown: string) {
+  const lines = markdown.split("\n");
+  const examples: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const opening = lines[i];
+    if (!opening.startsWith("```")) continue;
+    let width = 3;
+    while (opening[width] === "`") width++;
+    if (opening.includes("`", width)) continue;
+    const end = lines.indexOf(opening.slice(0, width), i + 1);
+    if (end < 0) throw new ModuleError("unclosed code fence");
+    examples.push(lines.slice(i + 1, end).join("\n"));
+    i = end;
+  }
+  return examples;
 }
 
 export function checkOutput(
-  { page: root, notices, sidebar }: ModuleDocument,
+  { page: root, notices, sidebar }: ModuleModel,
   output: string,
   markdown: boolean,
 ) {
   const page = parseHtml(markdown ? Bun.markdown.html(output) : output);
-  const fences = markdown
-    ? Array.from(
-        output.matchAll(/^(`{3,})[^\n`]*\n([^]*?)\n\1$/gm),
-        (m) => m[2],
-      )
-    : [];
+  const fences = markdown ? readFences(output) : [];
   let blocks = readBlocks(page.children, fences);
   let next = 0;
   const top: Owner = { path: [], scope: markdown ? {} : undefined };
@@ -213,6 +243,7 @@ export function checkOutput(
   const targets = ["Index"];
   const references: string[] = [];
   const title = collapse(root.name ?? "");
+  const mark = markdown ? ": " : " ";
 
   function reject(reason: string, { path }: Owner): never {
     const format = markdown ? "Markdown" : "HTML";
@@ -236,6 +267,7 @@ export function checkOutput(
     ids: string[] = [],
     links: string[] = [],
   ) {
+    if (markdown) ids = links = [];
     const block = blocks[next];
     if (block?.kind !== kind || block.text !== text)
       reject(
@@ -266,7 +298,12 @@ export function checkOutput(
   }
 
   function heading(path: string[], owner: Owner, ids: string[] = []) {
-    const names = markdown && path.length > 5 ? path : path.slice(-1);
+    const name = path.slice(-1);
+    const names = owner.names
+      ? [...owner.names, ...name]
+      : markdown && path.length > 5
+        ? path
+        : name;
     const text = names.map((name) => plain(name)).join(" > ");
     const block = take("heading", collapse(text), owner, ids);
     checkLevel(block, path, owner);
@@ -281,41 +318,76 @@ export function checkOutput(
   }
 
   function metadata(node: ModuleNode, columns: ModuleColumn[], owner: Owner) {
-    const items = (["type", "default"] as const).flatMap((key) => {
-      const value =
-        key === "default" ? (node.default ?? node.fieldDefault) : node.type;
-      if (value === undefined || (key === "type" && !value)) return [];
-      const label = columnLabel(columns, key);
-      return collapse(`${plain(label)}${markdown ? ":" : ""} ${value}`);
-    });
-    if (!items.length) return;
     const target = node.typeTarget?.id;
     const links = target && node.type ? [linkKey(node.type, target)] : [];
-    references.push(...links);
-    if (markdown) take("line", items.join(" · "), owner, [], links);
-    else
-      items.forEach((item, i) =>
-        take("line", item, owner, [], i === 0 ? links : []),
-      );
+    const items: Item[] = [];
+    if (node.type) {
+      const text = `${plain(columnLabel(columns, "type"))}${mark}${typeText(node)}`;
+      items.push({ text, links });
+    }
+    if (node.deprecated) items.push({ text: "Deprecated", links: [] });
+    const value = node.default ?? node.fieldDefault;
+    const block = markdown || !value ? undefined : defaultBlock(value);
+    if (value !== undefined) {
+      const label = plain(columnLabel(columns, "default"));
+      items.push({ text: block ? label : label + mark + value, links: [] });
+    }
+    // Markdown has one list for each section.
+    if (markdown) items.push(...factItems(node, owner));
+    takeItems(items, owner);
+    if (block) take("code", block, owner);
   }
 
-  function facts({ facts = [] }: ModuleNode, owner: Owner) {
-    if (!facts.length) return;
-    const items = facts.map(({ label, values, target }) => {
+  function typeText(node: ModuleNode) {
+    const name = markdown && namedType(node);
+    return name ? `${name} (${node.type})` : node.type;
+  }
+
+  function takeItems(items: Item[], owner: Owner, bullet = markdown) {
+    references.push(...items.flatMap(({ links }) => links));
+    for (const { text, links, nested } of items) {
+      const mark = bullet ? (nested ? "  - " : "- ") : "";
+      take("line", mark + collapse(text), owner, [], links);
+    }
+  }
+
+  function readFacts(node: ModuleNode, owner: Owner, mark: string) {
+    const facts = markdown ? markdownFacts(node) : (node.facts ?? []);
+    return facts.map((fact) => {
+      const { values, target, files, limit } = fact;
+      const label = plain(fact.label, !!limit);
       if (![label, ...values].every((text) => text.trim()))
         reject(`blank fact "${label}"`, owner);
-      const list = values.map(collapse).join(", ");
+      const list = values.map((value) => collapse(value)).join(", ");
       return {
-        text: collapse(label) + (list && (markdown ? ": " : " ") + list),
-        links: target === undefined ? [] : [linkKey(label, target)],
+        text: label + (list && mark + list),
+        links:
+          target !== undefined
+            ? [linkKey(label, target)]
+            : files && !markdown && !isPicker(fact)
+              ? values.map((value, i) =>
+                  linkKey(value, `${files.root}/${files.paths[i]}`),
+                )
+              : [],
       };
     });
-    const links = items.flatMap((item) => item.links);
-    references.push(...links);
-    if (markdown)
-      take("line", items.map(({ text }) => text).join(" · "), owner, [], links);
-    else
-      for (const { text, links } of items) take("line", text, owner, [], links);
+  }
+
+  function factItems(node: ModuleNode, owner: Owner): Item[] {
+    const items = (node.choices ?? []).map((choice): Item => {
+      const name = collapse(choice.name ?? "");
+      const target = choice.typeTarget?.id;
+      const details = readFacts(choice, owner, " ");
+      const text = details.map(({ text }) => text).join(", ");
+      if (!name || (!target && !text)) reject(`blank choice "${name}"`, owner);
+      return {
+        text: name + (text && mark + text),
+        links: target ? [linkKey(name, target)] : [],
+        nested: true,
+      };
+    });
+    if (items.length) items.unshift({ text: "One of:", links: [] });
+    return [...items, ...readFacts(node, owner, mark)];
   }
 
   function content(node: ModuleNode, owner: Owner) {
@@ -324,7 +396,7 @@ export function checkOutput(
       if (kind === "code") take("code", text, owner);
       else line(text, owner, true);
     }
-    facts(node, owner);
+    if (!markdown) takeItems(factItems(node, owner), owner);
     line(node.nodes_title, owner);
     children(node, owner);
     const { examples = [], examples_title } = node;
@@ -335,7 +407,7 @@ export function checkOutput(
     for (const example of examples) {
       const { name, text } = example;
       line(name, owner);
-      facts(example, owner);
+      takeItems(factItems(example, owner), owner, false);
       take("code", text.join("\n"), owner);
     }
   }
@@ -345,7 +417,13 @@ export function checkOutput(
     if (!nodes.length) return;
     if (layout === "table" && (!markdown || blocks[next]?.kind === "table"))
       return table(nodes, columns, owner);
-    if (layout) labels(nodes, columns, owner);
+    if (layout === "fields" && !markdown)
+      for (const { label } of fieldColumns(nodes, columns))
+        take("line", collapse(label), owner);
+    else if (layout && !showsColumns(nodes, columns)) {
+      const labels = columns.map(({ label }) => plain(label));
+      take("line", "Columns: " + labels.join(", "), owner);
+    }
     for (const child of nodes) {
       if (child.name?.trim() || (markdown && layout))
         section(child, columns, owner);
@@ -355,20 +433,6 @@ export function checkOutput(
         content(child, owner);
       }
     }
-  }
-
-  function labels(nodes: ModuleNode[], columns: ModuleColumn[], owner: Owner) {
-    const text =
-      "Columns: " + columns.map(({ label }) => plain(label)).join(", ");
-    if (blocks[next]?.text === text) take("line", text, owner);
-    else
-      for (const { key, label } of columns)
-        if (
-          key === "name" || key === "description"
-            ? label.toLowerCase() !== key
-            : !nodes.some((node) => node[key])
-        )
-          reject(`missing column "${label}"`, owner);
   }
 
   function section(node: ModuleNode, columns: ModuleColumn[], parent: Owner) {
@@ -383,7 +447,12 @@ export function checkOutput(
       (!scope || scope === parent.scope || outerScope(scope) !== parent.scope)
     )
       reject("misplaced section", { path });
-    const owner = { path, scope: markdown ? {} : scope };
+    const owner: Owner = { path, scope: markdown ? {} : scope };
+    const name = path.at(-1)!;
+    if (markdown)
+      owner.names = node.component
+        ? [shortName(name)]
+        : parent.names && [...parent.names, name];
     current = owner.scope;
     metadata(node, columns, owner);
     content(node, owner);
@@ -431,7 +500,8 @@ export function checkOutput(
         const [block] = cells[c].blocks;
         if (block?.kind === "heading") checkLevel(block, cell.path, owner);
       });
-      if (target.join("\n") !== (id ?? "")) reject("wrong row target", cell);
+      if (target.join("\n") !== (markdown ? "" : (id ?? "")))
+        reject("wrong row target", cell);
     });
   }
 
@@ -446,6 +516,7 @@ export function checkOutput(
     next = 0;
     current = element;
     content(node, owner);
+    if (markdown) takeItems(factItems(node, owner), owner, false);
     if (next < blocks.length)
       reject(`unexpected "${blocks[next].text}"`, owner);
     ({ blocks, next, current } = outer);
@@ -454,18 +525,18 @@ export function checkOutput(
   const own = root.id === undefined ? [] : [root.id];
   targets.push(...own);
   if (!markdown) take("line", "", top, ["Index"]);
-  const first = take(
-    "heading",
-    plain(title),
-    top,
-    markdown ? ["Index", ...own] : own,
-  );
+  const first = take("heading", plain(title), top, own);
   checkLevel(first, [], top);
   for (const notice of notices) line(notice, top);
   metadata(root, [], top);
   content(root, top);
   if (next < blocks.length || fences.length)
     reject(`unexpected "${blocks[next]?.text}"`, top);
+  if (markdown) {
+    if (DomUtils.getElementsByTagName("a", page).length)
+      reject("unexpected link", top);
+    return;
+  }
 
   const ids = page.children.flatMap((node) =>
     "attribs" in node ? getIds(node) : [],
@@ -475,9 +546,10 @@ export function checkOutput(
     reject("targets are missing, repeated or out of order", top);
   const links = DomUtils.getElementsByTagName("a", page).flatMap((link) => {
     if (link.attribs.href === undefined) return [];
-    const id = decodeFragment(link.attribs.href);
-    if (!unique.has(id)) reject("broken link to " + id, top);
-    if (markdown || isLink(link)) return [linkKey(visibleText(link), id)];
+    const id = linkTarget(link.attribs.href);
+    if (link.attribs.href.startsWith("#") && !unique.has(id))
+      reject("broken link to " + id, top);
+    if (isLink(link)) return [linkKey(visibleText(link), id)];
     let owner: Element | null = link;
     while (owner && owner.attribs?.id === undefined)
       owner = owner.parent as Element | null;
@@ -490,7 +562,8 @@ export function checkOutput(
     if (!unique.has(id)) reject("broken sidebar link to " + id, top);
 }
 
-function decodeFragment(href: string) {
+function linkTarget(href: string) {
+  if (href.startsWith("https://")) return href;
   if (!href.startsWith("#")) throw new ModuleError("unexpected link " + href);
   try {
     return decodeURIComponent(href.slice(1));

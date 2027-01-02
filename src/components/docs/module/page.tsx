@@ -1,23 +1,23 @@
 import type { FunctionComponent } from "react";
 
-import type { ModuleArticle } from "@lib/docs/modules/model";
+import type { ModuleDoc } from "@lib/docs/modules/model";
 
 import Content from "./content";
 import { Heading } from "./heading";
 import Metadata from "./metadata";
 
-const ModuleDoc: FunctionComponent<ModuleArticle> = ({ page, notices }) => (
+const ModulePage: FunctionComponent<ModuleDoc> = ({ page, notices }) => (
   <>
     <a id="Index" />
     <Heading node={page} />
     {notices.map((notice, i) => (
       <p key={i}>{notice}</p>
     ))}
-    <div className="module-doc">
+    <div className="module-page">
       <Metadata node={page} />
       <Content node={page} />
     </div>
   </>
 );
 
-export default ModuleDoc;
+export default ModulePage;

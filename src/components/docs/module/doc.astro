@@ -1,0 +1,30 @@
+---
+import type { ModuleDoc } from "@lib/docs/modules/model";
+import { t } from "@lib/i18n";
+
+import ModulePage from "./page";
+
+type Props = ModuleDoc;
+---
+
+<module-doc
+  data-copy={t("component.example.copy")}
+  data-copied={t("component.example.copied")}
+  data-selected={t("component.example.selected")}
+  data-filter={t("component.example.filter")}
+  data-no-matches={t("component.example.no_matches")}
+  data-example={t("component.example.one")}
+  data-examples={t("component.example.several")}
+  data-one-of={t("component.type.one_of")}
+  data-each={t("component.type.each")}
+  data-each-one-of={t("component.type.each_one_of")}
+>
+  <div class="docs-content text-gray-900 dark:text-gray-200">
+    <ModulePage {...Astro.props} />
+  </div>
+  <p class="sr-only" role="status"></p>
+</module-doc>
+
+<script>
+  import "./doc";
+</script>

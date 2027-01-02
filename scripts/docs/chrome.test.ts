@@ -54,14 +54,29 @@ for (const [tag, [major, minor]] of Object.entries(
             textContent: "* { content-visibility: visible !important }",
           }),
         );
-        // The article cuts off anything wider, so the page itself never scrolls.
-        const article = document.querySelector(".docs-content")!;
-        return article.scrollWidth - article.clientWidth;
+        // The doc cuts off anything wider, so the page itself never scrolls.
+        const doc = document.querySelector(".docs-content")!;
+        return doc.scrollWidth - doc.clientWidth;
       });
       if (extra > 0) wide.push(`${file}: ${extra}px too wide`);
     }
     expect(wide).toEqual([]);
   }, 60_000);
+
+test("a type opens in place and Escape closes it", async () => {
+  const { open, view, run, count } = browser;
+  await open("beta/Item");
+  const type = await mark(".module-type-link[aria-expanded]");
+  await view.click(type);
+  await count(".module-type", 1);
+  expect(
+    await run(
+      () => document.querySelector<HTMLElement>(".module-type")!.innerText,
+    ),
+  ).not.toBe("");
+  await view.press("Escape");
+  await count(".module-type", 0);
+});
 
 test("a list of values can be filtered", async () => {
   const { open, view, run, count } = browser;
@@ -84,4 +99,163 @@ test("a list of values can be filtered", async () => {
   await view.press("Escape");
   await view.press("Escape");
   await count(".value-list", 0);
+});
+
+test("names, default and allowed values are copied on click", async () => {
+  const { open, run } = browser;
+  await open("beta/Entities");
+  const { copied, shown, marked } = await run(async () => {
+    const copied: string[] = [];
+    navigator.clipboard.writeText = async (text) => void copied.push(text);
+    const values = [
+      ".module-field .module-label",
+      ".default > .module-value",
+      ".module-long-default .copy-snippet",
+      ".module-field .module-facts .module-value",
+    ].map((selector) => document.querySelector<HTMLElement>(selector)!);
+    const marked: boolean[] = [];
+    for (const value of values) {
+      value.click();
+      await Promise.resolve();
+      marked.push(value.matches(".copied"));
+    }
+    return {
+      copied,
+      marked,
+      shown: values.map(
+        (value) => value.textContent || value.nextElementSibling!.textContent,
+      ),
+    };
+  });
+  const [name, first, block, last] = shown;
+  expect(copied).toEqual([name, first, block, last!.slice(1, -1)]);
+  expect(marked).toEqual([true, true, true, true]);
+});
+
+test("double-clicking a component selects its whole name", async () => {
+  const { open, view, run } = browser;
+  await open("beta/Entities");
+  const name = await mark("summary .module-label");
+  await view.click(name, { clickCount: 2 });
+  const [selected, label] = await run(() => [
+    getSelection()!.toString(),
+    document.querySelector("[data-test]")!.textContent,
+  ]);
+  expect(selected).toBe(label);
+});
+
+test("strings are copied without the quotes they don't need", async () => {
+  const { open, run } = browser;
+  await open("beta/Entities");
+  const copied = await run(() => {
+    const copied: string[] = [];
+    navigator.clipboard.writeText = async (text) => void copied.push(text);
+    const value = document.querySelector<HTMLElement>(
+      ".default > .module-value",
+    )!;
+    for (const text of ['"circle"', '""', '"1"', '"true"', '"a", "b"', "1"]) {
+      value.textContent = text;
+      value.click();
+    }
+    return copied;
+  });
+  expect(copied).toEqual(["circle", '""', '"1"', '"true"', '"a", "b"', "1"]);
+});
+
+test("a list of values keeps the quotes that its strings need", async () => {
+  const { open, run } = browser;
+  await open("beta/Entities");
+  const shown = await run(() => {
+    const list = document.createElement("module-values");
+    list.innerHTML = 'Values <code>"", "1", "true", "move", 2</code>';
+    document.querySelector("module-doc")!.append(list);
+    list.querySelector("summary")!.click();
+    return new Promise<string[]>((resolve) =>
+      setTimeout(() => {
+        const buttons = list.querySelectorAll("button");
+        resolve(Array.from(buttons, (button) => button.textContent!));
+      }, 100),
+    );
+  });
+  expect(shown.sort()).toEqual(['""', '"1"', '"true"', "2", "move"]);
+});
+
+test("each shape of a type is a tab that shows only its own fields", async () => {
+  const { open, view, run } = browser;
+  await open("beta/Item");
+  const fields = () =>
+    run(() =>
+      document
+        .querySelector("[data-test]")!
+        .closest(".module-choices")!
+        .parentElement!.querySelector(":scope > .module-fields")!
+        .checkVisibility(),
+    );
+  const tab = await mark(
+    ".module-choices:has(> .with-fields.selected) > .module-choice:not(.selected) > button",
+  );
+  expect(await fields()).toBe(true);
+  await view.click(tab);
+  expect(await fields()).toBe(false);
+});
+
+test("a link to a field closes the type open in its place", async () => {
+  const { open, view, run, count } = browser;
+  await open("beta/Blocks");
+  const tab = await mark(
+    ".module-choices:has(> .with-fields) > .module-choice > a[aria-expanded]",
+  );
+  await view.click(tab);
+  await count("[data-test][aria-expanded=true]", 1);
+  await run(() => {
+    const type = document
+      .querySelector("[data-test]")!
+      .closest(".module-choices")!.parentElement!;
+    location.hash = type.querySelector(":scope > .module-fields [id]")!.id;
+  });
+  await count("[data-test][aria-expanded=true]", 0);
+  await count(".module-field > .module-type", 0);
+});
+
+test("deep fields scroll sideways on a phone", async () => {
+  const { open, run } = browser;
+  await open("beta/Entities", 320);
+  await mark(".module-field .module-field .module-field");
+  const scrolled = await run(() => {
+    let fields = document.querySelector("[data-test]")!;
+    while (fields.parentElement!.closest(".module-fields"))
+      fields = fields.parentElement!.closest(".module-fields")!;
+    fields.scrollLeft = 1000;
+    return fields.scrollLeft;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+});
+
+test("a linked field stays in view while the page opens, until the reader scrolls", async () => {
+  const { open, view, run } = browser;
+  await open("beta/Blocks", 800);
+  const id = await run(() => {
+    const fields = document.querySelectorAll(".module-field h4[id]");
+    return encodeURIComponent(fields[fields.length >> 1].id);
+  });
+  await open(`beta/Blocks#${id}`, 800);
+  const resize = async (width: number) => {
+    await view.resize(width, 900);
+    return run(async () => {
+      for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame);
+      return Math.round(
+        document.querySelector(":target")!.getBoundingClientRect().top,
+      );
+    });
+  };
+  // Chrome would otherwise hold the position itself, unlike Safari.
+  await run(() => {
+    document.documentElement.style.overflowAnchor = "none";
+  });
+  const top = await resize(800);
+  expect(top).toBeGreaterThanOrEqual(0);
+  expect(top).toBeLessThan(200);
+  expect(await resize(600)).toBe(top);
+  await view.scroll(0, 100);
+  expect(await resize(800)).not.toBe(top);
 });

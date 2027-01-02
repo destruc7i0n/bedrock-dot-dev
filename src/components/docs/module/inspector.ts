@@ -1,11 +1,5 @@
-import { TypeBreadcrumbs } from "./breadcrumbs";
-
-interface Step {
-  link: HTMLElement;
-  section: HTMLElement;
-  label: string;
-  name: string;
-}
+import { choose } from "./choices";
+import type { ModuleValues } from "./values";
 
 function flattenDefinitions(library: HTMLElement) {
   const definitions = new Map<string, HTMLElement>();
@@ -27,125 +21,139 @@ function headingLabel(heading: Element) {
   return (heading.querySelector(".module-label") ?? heading).textContent ?? "";
 }
 
-function labelLink(
-  link: HTMLAnchorElement,
-  field: Element | null,
-  name: string,
-) {
-  const heading = field?.querySelector(":scope > :is(h2,h3,h4,h5,h6)");
-  const key = heading && headingLabel(heading);
-  const text = link.textContent ?? "";
-  if (text.toLowerCase().startsWith("array of "))
-    link.textContent = name + "[]";
-  else if (text.startsWith(name + " · ")) link.textContent = name;
+function labelLink(link: HTMLAnchorElement, name: string) {
+  const { container } = link.dataset;
+  if (container && link.textContent!.startsWith(`${container} of `))
+    link.textContent = container;
   link.title = name;
   link.setAttribute("aria-expanded", "false");
-  return key ? key + (link.textContent?.endsWith("[]") ? "[]" : "") : name;
 }
 
-// Index before any definition moves. Routes grow breadth first, so the first
-// path to a section is the shortest.
-function indexTypes(article: HTMLElement, library: HTMLElement) {
-  const definitions = flattenDefinitions(library);
-  const links = new Map<HTMLAnchorElement, Step>();
-  const routes = new Map<HTMLElement, Step[]>();
-  function addLink(link: HTMLAnchorElement, parents: Step[]) {
-    const section = definitions.get(decodeURIComponent(link.hash.slice(1)));
-    const field = link.closest(".module-field");
-    if (!section || (!parents.length && !field)) return;
-    const name = headingLabel(section.firstElementChild!);
-    const step: Step = {
-      link,
-      section,
-      name,
-      label: labelLink(link, field, name),
-    };
-    if (link.dataset.inlineType) {
-      const badge = document.createElement("span");
-      badge.textContent = link.dataset.inlineType;
-      badge.title = name;
-      badge.tabIndex = -1;
-      link.replaceWith(badge);
-      step.link = badge;
-    } else links.set(link, step);
-    if (!routes.has(section)) routes.set(section, [...parents, step]);
-  }
-  for (const link of article.querySelectorAll<HTMLAnchorElement>(
-    ".module-type-link",
-  )) {
-    if (!library.contains(link)) addLink(link, []);
-  }
-  for (const [section, path] of routes) {
-    for (const link of section.querySelectorAll<HTMLAnchorElement>(
-      ".module-type-link, .module-facts a",
-    ))
-      addLink(link, path);
-  }
-  return { links, routes };
+function copySection(section: HTMLElement) {
+  const copy = section.cloneNode(true) as HTMLElement;
+  const values = section.querySelectorAll<ModuleValues>("module-values");
+  for (const [i, picker] of copy
+    .querySelectorAll<ModuleValues>("module-values")
+    .entries())
+    picker.replaceChildren(values[i].source.cloneNode(true));
+  for (const panel of copy.querySelectorAll(".module-type")) panel.remove();
+  for (const link of copy.querySelectorAll("[aria-expanded]"))
+    link.ariaExpanded = "false";
+  for (const element of copy.querySelectorAll("[id]"))
+    element.removeAttribute("id");
+  return copy;
 }
 
-export class TypeInspector extends HTMLElement {
-  private readonly trail = new TypeBreadcrumbs();
-  private stack: Step[] = [];
-  private readonly types: ReturnType<typeof indexTypes>;
+function createPanel(link: HTMLElement, section: HTMLElement) {
+  const panel = document.createElement("div");
+  panel.className = "module-type";
+  panel.role = "group";
+  panel.ariaLabel = link.title;
+  const { container } = link.dataset;
+  const {
+    oneOf = "",
+    each = "",
+    eachOneOf = "",
+  } = link.closest<HTMLElement>("module-doc")!.dataset;
+  const label = section.querySelector(
+    ":scope > .module-choices > .choices-title",
+  );
+  if (label)
+    label.textContent = container
+      ? eachOneOf.replace("{container}", container)
+      : oneOf;
+  else if (container) {
+    const note = document.createElement("p");
+    note.textContent = each.replace("{container}", container);
+    panel.append(note);
+  }
+  panel.append(section);
+  return panel;
+}
+
+function hideRepeated(section: HTMLElement, field: Element) {
+  let row = field;
+  while (row.parentElement!.closest(".module-field"))
+    row = row.parentElement!.closest(".module-field")!;
+  const shown = row.textContent!;
+  for (const text of section.querySelectorAll<HTMLElement>(
+    ":scope > p:not(:has(> strong))",
+  ))
+    text.hidden = shown.includes(text.textContent!);
+}
+
+export class TypeInspector {
+  private readonly definitions: Map<string, HTMLElement>;
+  private readonly routes = new Map<HTMLElement, HTMLElement[]>();
+  private readonly panels = new Map<HTMLElement, HTMLElement>();
 
   constructor(
-    article: HTMLElement,
+    doc: HTMLElement,
     private readonly library: HTMLElement,
   ) {
-    super();
-    this.types = indexTypes(article, library);
+    this.definitions = flattenDefinitions(library);
+    this.indexRoutes(doc);
     library.hidden = true;
   }
 
   handles(link: HTMLAnchorElement) {
-    return !this.library.contains(link) && this.types.links.has(link);
+    return link.hasAttribute("aria-expanded") && !this.library.contains(link);
   }
 
-  connect(article: HTMLElement, signal: AbortSignal) {
-    article.addEventListener("click", this.follow, { signal });
-    article.addEventListener(
-      "toggle",
-      (event) => {
-        const parent = event.target;
-        if (
-          parent instanceof HTMLDetailsElement &&
-          !parent.open &&
-          parent.contains(this)
-        )
-          this.hide();
-      },
-      { capture: true, signal },
-    );
-    article.addEventListener(
-      "keydown",
-      (event) => {
-        if (
-          event.key === "Escape" &&
-          this.stack.length &&
-          !this.trail.dismissOverflow()
-        )
-          this.close();
-      },
-      { signal },
-    );
-    signal.addEventListener("abort", () => this.hide(), { once: true });
+  connect(doc: HTMLElement, signal: AbortSignal) {
+    doc.addEventListener("click", this.follow, { signal });
+    doc.addEventListener("keydown", this.escape, { signal });
+    signal.addEventListener("abort", () => this.closeAll(), { once: true });
   }
 
   reveal(target: HTMLElement) {
-    if (this.contains(target)) return false;
-    if (!this.library.contains(target)) {
-      this.hide();
-      return false;
-    }
+    if (!this.library.contains(target)) return false;
     const section = target.closest<HTMLElement>(".module-component");
-    const path = section && this.types.routes.get(section);
-    if (path) this.show(path);
-    else {
-      this.hide();
-      this.library.hidden = false;
-    }
+    const route = section && this.routes.get(section);
+    if (route) {
+      this.closeAll();
+      for (const link of route) this.open(link);
+    } else this.library.hidden = false;
     return true;
+  }
+
+  // Routes grow breadth first, so the first path to a section is the shortest.
+  private indexRoutes(doc: HTMLElement) {
+    const addLink = (link: HTMLAnchorElement, parents: HTMLElement[]) => {
+      const section = this.definition(link);
+      if (
+        !section ||
+        (!parents.length && !link.closest(".module-field, .module-choice"))
+      )
+        return;
+      labelLink(link, headingLabel(section.firstElementChild!));
+      let step: HTMLElement = link;
+      if (link.dataset.inlineType) {
+        step = document.createElement("span");
+        step.textContent = link.dataset.inlineType;
+        step.title = link.title;
+        step.tabIndex = -1;
+        step.dataset.target = link.hash;
+        link.replaceWith(step);
+      }
+      if (!this.routes.has(section))
+        this.routes.set(section, [...parents, step]);
+    };
+    for (const link of doc.querySelectorAll<HTMLAnchorElement>(
+      ".module-type-link, .module-choice > a",
+    ))
+      if (!this.library.contains(link)) addLink(link, []);
+    for (const [section, route] of this.routes)
+      for (const link of section.querySelectorAll<HTMLAnchorElement>(
+        ".module-type-link, .module-facts a",
+      ))
+        addLink(link, route);
+  }
+
+  private definition(link: HTMLElement) {
+    const hash =
+      link instanceof HTMLAnchorElement ? link.hash : link.dataset.target!;
+    return this.definitions.get(decodeURIComponent(hash.slice(1)));
   }
 
   private follow = (event: MouseEvent) => {
@@ -153,92 +161,75 @@ export class TypeInspector extends HTMLElement {
       return;
     const link = (event.target as Element).closest("a");
     if (!link || !this.handles(link)) return;
-    const step = this.types.links.get(link);
-    if (!step) return;
     event.preventDefault();
-    if (this.stack[0]?.link === link) return this.close();
-    const nested = this.contains(link);
-    const previous = this.stack.findIndex((s) => s.section === step.section);
-    if (!nested) this.show([step]);
-    else if (previous >= 0) this.show(this.stack.slice(0, previous + 1));
-    else this.show([...this.stack, step]);
-    this.revealInline();
-    if (nested || event.detail === 0) this.trail.focusParent();
+    if (this.panels.has(link)) {
+      if (!link.closest(".module-choice")) this.close(link);
+      return;
+    }
+    this.open(link);
+    const first = this.panels
+      .get(link)!
+      .querySelector<HTMLAnchorElement>(
+        ":scope > .module-component > .module-choices > .selected > a[aria-expanded]",
+      );
+    if (first) this.open(first);
   };
 
-  private hide() {
-    this.library.hidden = true;
-    const active = this.stack.at(-1);
-    if (!active) return;
-    for (const picker of active.section.querySelectorAll<HTMLDetailsElement>(
-      ".value-picker[open]",
-    ))
-      picker.open = false;
-    this.library.append(active.section);
-    const root = this.stack[0].link;
-    if (root instanceof HTMLAnchorElement)
-      root.setAttribute("aria-expanded", "false");
-    this.remove();
-    this.stack = [];
+  private escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    const target = event.target as HTMLElement;
+    const panel = target.closest(".module-type");
+    const link = this.panels.has(target)
+      ? target
+      : [...this.panels.keys()].find((key) => this.panels.get(key) === panel);
+    if (!link) return;
+    this.close(link);
+    link.focus();
+  };
+
+  closeChoices(choice: Element) {
+    for (const link of choice.parentElement!.querySelectorAll("a"))
+      if (this.panels.has(link)) this.close(link);
   }
 
-  private close = () => {
-    const root = this.stack[0];
-    if (!root) return;
-    this.hide();
-    this.returnFocus(root.link);
-  };
-
-  private show(path: Step[]) {
-    this.hide();
-    const root = path[0].link;
-    const field = root.closest(".module-field")!;
-    this.stack = path;
-    if (root instanceof HTMLAnchorElement)
-      root.setAttribute("aria-expanded", "true");
-    const step = path.at(-1)!;
-    this.setAttribute("aria-label", step.name);
-    this.setAttribute("role", "complementary");
-    this.replaceChildren(this.trail, step.section);
+  private open(link: HTMLElement) {
+    const choice = link.closest(".module-choice");
+    if (choice) {
+      this.closeChoices(choice);
+      choose(choice);
+    }
+    const definition = this.definition(link)!;
+    const section = this.library.contains(definition)
+      ? definition
+      : copySection(definition);
+    const panel = createPanel(link, section);
+    this.panels.set(link, panel);
+    if (link instanceof HTMLAnchorElement) link.ariaExpanded = "true";
+    const field = link.closest(".module-field, details, .module-component")!;
+    hideRepeated(section, field);
     field.insertBefore(
-      this,
+      panel,
       field.querySelector(
-        ":scope > :is(section, table, .module-example, .module-examples)",
+        ":scope > :is(.module-fields, section, table, .module-example, .module-examples)",
       ),
     );
-    this.trail.render(
-      path,
-      (index) => {
-        this.show(path.slice(0, index + 1));
-        this.returnFocus(path[index + 1].link);
-      },
-      this.close,
-    );
   }
 
-  private returnFocus(link: HTMLElement) {
-    link.focus({ preventScroll: true });
-    const rect = link.getBoundingClientRect();
-    if (
-      rect.top < 48 + (this.contains(link) ? this.trail.offsetHeight : 0) ||
-      rect.bottom > innerHeight
-    )
-      link.scrollIntoView({ block: "center" });
+  private close(link: HTMLElement) {
+    const panel = this.panels.get(link)!;
+    for (const inner of [...this.panels.keys()])
+      if (panel.contains(inner)) this.close(inner);
+    this.panels.delete(link);
+    const section = panel.lastElementChild as HTMLElement;
+    if ([...this.definitions.values()].includes(section))
+      this.library.append(section);
+    panel.remove();
+    if (link instanceof HTMLAnchorElement) link.ariaExpanded = "false";
   }
 
-  private revealInline() {
-    const rect = this.getBoundingClientRect();
-    const overflow = rect.top + Math.min(rect.height, 240) + 16 - innerHeight;
-    const room = this.parentElement!.getBoundingClientRect().top - 56;
-    if (overflow > 0 && room > 0) {
-      window.scrollBy({
-        top: Math.min(overflow, room),
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-      });
-    } else if (rect.top < 48) this.scrollIntoView({ block: "start" });
+  private closeAll() {
+    this.library.hidden = true;
+    for (const link of [...this.panels.keys()])
+      if (this.panels.has(link)) this.close(link);
   }
 }
-
-customElements.define("type-inspector", TypeInspector);

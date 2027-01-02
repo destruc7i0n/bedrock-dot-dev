@@ -1,13 +1,13 @@
 import type { FunctionComponent } from "react";
 
-import type { ModuleColumn, ModuleNode } from "@lib/docs/modules/model";
+import type { ModuleColumn, PageNode } from "@lib/docs/modules/model";
 
 import Content from "./content";
 import { Heading } from "./heading";
 import Metadata from "./metadata";
 
 interface Props {
-  node: ModuleNode;
+  node: PageNode;
   columns: ModuleColumn[];
   className?: string;
   field?: boolean;
@@ -17,12 +17,12 @@ const Section: FunctionComponent<Props> = ({
   node,
   columns,
   className,
-  field,
+  field = false,
 }) => {
   const body = (
     <>
       <Metadata node={node} columns={columns} field={field} />
-      <Content node={node} />
+      <Content node={node} field={field} />
     </>
   );
   if (!node.name || node.id === undefined) return body;

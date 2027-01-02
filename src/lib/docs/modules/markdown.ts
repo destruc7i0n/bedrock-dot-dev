@@ -3,14 +3,15 @@ import {
   descriptionParts,
   getChildLevel,
   inlineParts,
+  markdownFacts,
+  namedType,
+  shortName,
+  showsColumns,
   type ModuleColumn,
-  type ModuleDocument,
+  type ModuleModel,
   type ModuleNode,
   type TextPart,
 } from "./model";
-
-const fragment = (id: string) =>
-  `#${encodeURIComponent(id).replaceAll("(", "%28").replaceAll(")", "%29")}`;
 
 const singleLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, " ").trim();
 
@@ -24,7 +25,12 @@ function codeSpan(value: string) {
   if (!value.trim()) return value;
   const mark = ticks(value, 1);
   // Markdown removes one space from each end if both ends have one.
-  const pad = /^`|`$|^ .* $/.test(value) ? " " : "";
+  const pad =
+    value.startsWith("`") ||
+    value.endsWith("`") ||
+    (value.startsWith(" ") && value.endsWith(" "))
+      ? " "
+      : "";
   return mark + pad + value + pad + mark;
 }
 
@@ -54,6 +60,8 @@ function write(parts: TextPart[]) {
 }
 
 const inline = (text: string) => write(inlineParts(singleLine(text)));
+const literal = (text: string) =>
+  write([{ kind: "text", text: singleLine(text) }]);
 
 function escapeStart(line: string) {
   const isBullet = /^- +[^\s-]/.test(line);
@@ -64,22 +72,29 @@ function escapeStart(line: string) {
 
 const paragraph = (text: string) => escapeStart(inline(text));
 
-function factLine({ facts = [] }: ModuleNode) {
-  return facts
-    .map(({ label, values, target }) => {
-      const text = write([{ kind: "text", text: singleLine(label) }]);
-      const name =
-        target === undefined ? text : `[${text}](${fragment(target)})`;
-      const list = values.map((value) => codeSpan(singleLine(value)));
-      return list.length ? `${name}: ${list.join(", ")}` : name;
-    })
-    .join(" · ");
+function factItems(node: ModuleNode, separator = ": ") {
+  return markdownFacts(node).map(({ label, values, limit }) => {
+    const text = limit ? inline(label) : literal(label);
+    const list = values.map((value) => codeSpan(singleLine(value)));
+    return list.length ? `${text}${separator}${list.join(", ")}` : text;
+  });
 }
 
-function anchor(id: string | undefined) {
-  if (!id) return "";
-  return `<a id="${Bun.escapeHTML(id).replaceAll("|", "&#124;")}"></a>`;
+function choiceItems({ choices = [] }: ModuleNode) {
+  return choices.map((choice) => {
+    const name = literal(choice.name ?? "");
+    const details = factItems(choice, " ").join(", ");
+    return details ? `${name}: ${details}` : name;
+  });
 }
+
+function typeText(node: ModuleNode) {
+  const type = codeSpan(singleLine(node.type ?? ""));
+  const name = namedType(node);
+  return name ? `${codeSpan(name)} (${type})` : type;
+}
+
+const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
 
 function proseLines(node: ModuleNode) {
   return descriptionParts(node.description ?? []).filter(
@@ -94,12 +109,13 @@ function fitsTable(node: ModuleNode, columns: ModuleColumn[]) {
     node.type,
     node.default,
     ...prose.map((p) => p.text),
-    factLine(node),
+    ...factItems(node),
   ];
   return (
     // Parsers disagree on whether this pipe ends the cell.
     !values.some((value) => value?.includes("\\|")) &&
     !node.nodes?.length &&
+    !node.choices?.length &&
     !node.examples?.length &&
     !node.description_title &&
     !node.nodes_title &&
@@ -122,17 +138,14 @@ function table(rows: ModuleNode[], columns: ModuleColumn[]) {
     `|${" --- |".repeat(columns.length)}`,
     ...rows.map((row) =>
       line(
-        columns.map(({ key }, i) => {
-          const target = i === 0 ? anchor(row.id) : "";
+        columns.map(({ key }) => {
           if (key === "description")
-            return (
-              target +
-              [...proseLines(row).map((p) => inline(p.text)), factLine(row)]
-                .filter(Boolean)
-                .join("<br>")
-            );
-          if (key === "name") return target + inline(row.name ?? "");
-          return target + codeSpan(singleLine(row[key] ?? ""));
+            return [
+              ...proseLines(row).map((p) => inline(p.text)),
+              ...factItems(row),
+            ].join("<br>");
+          if (key === "name") return inline(row.name ?? "");
+          return codeSpan(singleLine(row[key] ?? ""));
         }),
       ),
     ),
@@ -142,26 +155,29 @@ function table(rows: ModuleNode[], columns: ModuleColumn[]) {
 interface Owner {
   path: string[];
   level: number;
+  // Every heading in a component starts with these names.
+  names?: string[];
 }
 
-export function renderModuleMarkdown({
-  page,
-  notices,
-}: ModuleDocument): string {
+export function renderModuleMarkdown({ page, notices }: ModuleModel): string {
   const blocks: string[] = [];
   function add(block: string) {
     if (block) blocks.push(block);
   }
 
-  function heading(owner: Owner, name: string, node: ModuleNode = {}): Owner {
-    const level = node.level ?? getChildLevel(owner.level);
+  function heading(
+    owner: Owner,
+    name: string,
+    level = getChildLevel(owner.level),
+  ): Owner {
     const path = [...owner.path, name];
-    const text = (level === owner.level ? path : [name])
+    const names = owner.names && [...owner.names, name];
+    const text = (names ?? (level === owner.level ? path : [name]))
       .map(inline)
       .join(" > ")
       .replace(/(^|\s)(#+)$/, "$1\\$2");
-    add(`${"#".repeat(level)} ${anchor(node.id)}${text}`);
-    return { path, level };
+    add(`${"#".repeat(level)} ${text}`);
+    return { path, level, names };
   }
 
   function caption(text: string | undefined) {
@@ -169,22 +185,23 @@ export function renderModuleMarkdown({
   }
 
   function metadata(node: ModuleNode, columns: ModuleColumn[] = []) {
-    const values = (["type", "default"] as const).flatMap((key) => {
-      const value =
-        key === "default" ? (node.default ?? node.fieldDefault) : node.type;
-      if (value === undefined || (key === "type" && !value)) return [];
-      const label = columnLabel(columns, key);
-      const target = key === "type" && node.typeTarget?.id;
-      const code = codeSpan(singleLine(value));
-      const text = target ? `[${code}](${fragment(target)})` : code;
-      return `${inline(label)}: ${text}`.trimEnd();
-    });
-    add(escapeStart(values.join(" · ")));
+    const items: string[] = [];
+    const label = (key: ModuleColumn["key"]) =>
+      inline(columnLabel(columns, key));
+    const value = node.default ?? node.fieldDefault;
+    if (node.type) items.push(`${label("type")}: ${typeText(node)}`);
+    if (node.deprecated) items.push("Deprecated");
+    if (value !== undefined)
+      items.push(`${label("default")}: ${codeSpan(singleLine(value))}`.trim());
+    const choices = choiceItems(node).map((choice) => `  - ${choice}`);
+    if (choices.length) items.push(["One of:", ...choices].join("\n"));
+    add(list([...items, ...factItems(node)]));
   }
 
   function section(node: ModuleNode, parent: Owner, columns?: ModuleColumn[]) {
     const name = singleLine(node.name ?? "") || "(unnamed)";
-    const owner = heading(parent, name, node);
+    const owner = heading(parent, name, node.level);
+    if (node.component) owner.names = [shortName(name)];
     metadata(node, columns);
     content(node, owner);
   }
@@ -193,7 +210,6 @@ export function renderModuleMarkdown({
     caption(node.description_title);
     for (const part of descriptionParts(node.description ?? []))
       add(part.kind === "code" ? fence(part.text) : paragraph(part.text));
-    add(escapeStart(factLine(node)));
     caption(node.nodes_title);
 
     const divided = children(node, owner);
@@ -207,9 +223,15 @@ export function renderModuleMarkdown({
     for (const example of examples) {
       const { name, text } = example;
       add(paragraph(name ?? ""));
-      add(escapeStart(factLine(example)));
+      factItems(example).forEach(add);
       const value = text.join("\n");
-      add(fence(value, /^\s*[{["]/.test(value) ? "json" : ""));
+      const first = value.trimStart()[0];
+      add(
+        fence(
+          value,
+          first === "{" || first === "[" || first === '"' ? "json" : "",
+        ),
+      );
     }
     return divided && !resume;
   }
@@ -222,7 +244,7 @@ export function renderModuleMarkdown({
         add(table(nodes, columns));
         return false;
       }
-      if (columns.length)
+      if (!showsColumns(nodes, columns))
         add(`Columns: ${columns.map(({ label }) => inline(label)).join(", ")}`);
       for (const child of nodes) section(child, owner, columns);
       return true;
@@ -235,7 +257,6 @@ export function renderModuleMarkdown({
         continue;
       }
       if (divided) heading(owner, `${owner.path.at(-1) ?? title} (continued)`);
-      add(anchor(child.id));
       metadata(child);
       divided = content(child, owner);
     }
@@ -243,7 +264,7 @@ export function renderModuleMarkdown({
   }
 
   const title = singleLine(page.name ?? "");
-  add(`# ${anchor("Index")}${anchor(page.id)}${inline(title)}`);
+  add(`# ${inline(title)}`);
   for (const notice of notices) add(paragraph(notice));
   metadata(page);
   content(page, { path: [], level: 1 });

@@ -1,6 +1,6 @@
 @reference "../tailwind.css";
 
-module-article,
+module-doc,
 module-nav {
   @apply block;
 }
@@ -24,27 +24,68 @@ module-nav {
   }
 }
 
-module-article #Index {
+@media screen and (scripting: enabled) {
+  module-doc:not(:defined) .module-type-library {
+    @apply hidden;
+  }
+}
+
+module-doc #Index {
   @apply block scroll-mt-28;
 }
 
-module-article > [role="status"]:not(.sr-only, :empty) {
+module-doc > [role="status"]:not(.sr-only, :empty) {
   @apply fixed bottom-5 left-1/2 z-20 -translate-x-1/2 rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-gray-100 dark:text-gray-900;
 }
 
-module-article .docs-content {
-  --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black'%3E%3Cpath fill-rule='evenodd' d='M8.914 6.025a.75.75 0 0 1 1.06 0 3.5 3.5 0 0 1 0 4.95l-2 2a3.5 3.5 0 0 1-5.396-4.402.75.75 0 0 1 1.251.827 2 2 0 0 0 3.085 2.514l2-2a2 2 0 0 0 0-2.828.75.75 0 0 1 0-1.06Z' clip-rule='evenodd'/%3E%3Cpath fill-rule='evenodd' d='M7.086 9.975a.75.75 0 0 1-1.06 0 3.5 3.5 0 0 1 0-4.95l2-2a3.5 3.5 0 0 1 5.396 4.402.75.75 0 0 1-1.251-.827 2 2 0 0 0-3.085-2.514l-2 2a2 2 0 0 0 0 2.828.75.75 0 0 1 0 1.06Z' clip-rule='evenodd'/%3E%3C/svg%3E");
-  --gutter: 1.625rem;
-  @apply -ms-(--gutter) max-w-[calc(76rem_+_var(--gutter))] ps-(--gutter) wrap-break-word;
+.doc-meta {
   @variant max-lg {
-    --gutter: 0rem;
+    nav,
+    li:last-child {
+      @apply min-w-0;
+    }
+
+    [aria-current="page"] {
+      @apply truncate;
+    }
   }
-  @apply overflow-x-clip;
+
+  @variant max-sm {
+    li:first-child,
+    li:nth-child(2) > [aria-hidden] {
+      @apply hidden;
+    }
+  }
+}
+
+module-doc .docs-content {
+  --copy-icon: url("heroicons/16/solid/square-2-stack.svg");
+  --link-icon: url("heroicons/16/solid/link.svg");
+  --gutter: 1.625rem;
+  --bleed: 0rem;
+  /* Clipping only one axis makes iOS allocate screen-sized layers. */
+  @apply -ms-(--gutter) max-w-[calc(76rem_+_var(--gutter))] overflow-clip ps-(--gutter) pe-px wrap-break-word;
+  @variant max-lg {
+    --gutter: 1rem;
+    --bleed: 1rem;
+    @apply -me-(--bleed) pe-(--bleed);
+  }
+
+  td {
+    --bleed: 0rem;
+  }
+
+  table {
+    @apply -mx-(--bleed) max-w-[calc(100%_+_2_*_var(--bleed))] px-(--bleed);
+  }
+
+  .module-label {
+    @apply -ml-1 rounded-md px-1 lg:-ml-1.5 lg:px-1.5;
+  }
 
   tr:target,
   :target > .module-label {
-    border-radius: 0.125rem;
-    @apply bg-blue-50 dark:bg-blue-950;
+    @apply bg-blue-500/10 dark:bg-blue-400/15;
   }
 
   /* Gives the icon a hit area outside the text without advancing the line. */
@@ -52,8 +93,7 @@ module-article .docs-content {
     @apply pe-6;
 
     > .hash-link {
-      margin-inline: 0 -1.5rem;
-      @apply relative inline-block h-4 w-6 -translate-y-px -indent-[9999px] align-middle text-[length:inherit] whitespace-nowrap;
+      @apply relative -ms-1 -me-5 inline-block h-4 w-6 -translate-y-px -indent-[9999px] align-middle text-[length:inherit] whitespace-nowrap;
 
       &::after {
         content: "";
@@ -63,15 +103,8 @@ module-article .docs-content {
     }
   }
 
-  :is(summary, type-inspector > .module-component)
-    > :is(h2, h3, h4, h5, h6)[id] {
+  :is(summary, .module-component) > :is(h2, h3, h4, h5, h6)[id] {
     @apply flex min-w-0 items-center;
-    .module-label {
-      @apply truncate;
-      @variant print {
-        @apply overflow-visible whitespace-normal;
-      }
-    }
     > .hash-link {
       @apply flex-none;
     }
@@ -82,7 +115,7 @@ module-article .docs-content {
     @apply visible opacity-0;
 
     @media (hover: none) {
-      @apply opacity-100;
+      @apply text-gray-400 opacity-100 dark:text-gray-500;
     }
   }
 
@@ -92,39 +125,74 @@ module-article .docs-content {
   }
 }
 
-module-article .docs-content .module-doc {
+module-doc .docs-content .module-page {
+  --parent-depth: 0;
+  --line: var(--color-gray-400);
+  --step: 1.5rem;
+  --tree: var(--color-gray-500);
+  --row: white;
+  --row-alt: var(--color-gray-100);
+  --nested: #f7f9fb;
+  --nested-alt: #eaeef2;
+  --title: #e6effd;
+
+  @variant dark {
+    --line: var(--color-dark-gray-700);
+    --row: var(--color-dark-gray-900);
+    --row-alt: var(--color-dark-gray-850);
+    --nested: #222324;
+    --nested-alt: #2e2f31;
+    --title: #232c3a;
+  }
+
   @apply @container leading-[1.6] wrap-anywhere;
 
   p {
     @apply mx-0 my-[0.5em];
   }
 
-  :is(
-    .module-field,
-    .module-example,
-    .module-examples,
-    .module-meta,
-    .module-facts
-  ) {
+  :is(p, .module-examples, .module-meta, .module-facts) {
     @apply max-w-[min(100%,46rem)];
   }
 
-  @container (width >= 60rem) {
-    .module-split {
-      @apply grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-8;
+  @variant lg {
+    .module-example {
+      @apply max-w-[min(100%,46rem)];
+    }
+  }
 
-      > :first-child {
-        @apply @container;
+  .module-samples {
+    @apply mt-2 min-h-11 text-sm;
+
+    > .toggle {
+      @apply flex min-h-11 cursor-pointer items-center text-left text-[0.8125rem] font-medium text-blue-700 dark:text-blue-300;
+
+      > span {
+        @apply list-item list-inside list-[disclosure-closed];
+      }
+
+      &[aria-expanded="true"] > span {
+        @apply list-[disclosure-open];
       }
     }
 
-    .module-samples {
-      @apply sticky top-16 max-h-[calc(100svh_-_5rem)] min-w-0 overflow-auto text-sm;
-
-      > p {
-        @apply text-sm font-medium text-gray-600 dark:text-gray-300;
+    /* The toggle shows them instead. */
+    @media (scripting: enabled) {
+      > :is(.module-facts, p:has(> strong:only-child)) {
+        @apply hidden;
       }
     }
+
+    /* Hidden before the toggle is added, so the page doesn't jump. */
+    @media screen and (scripting: enabled) {
+      &:not(:has(> [aria-expanded="true"])) > :not(.toggle) {
+        @apply hidden;
+      }
+    }
+  }
+
+  .module-samples > p {
+    @apply text-sm font-medium text-gray-600 dark:text-gray-300;
   }
 
   h2 {
@@ -144,49 +212,35 @@ module-article .docs-content .module-doc {
     @apply mt-6 mb-2 text-base font-semibold;
   }
 
-  .module-inline {
-    --hls-foreground: #1e40af;
-    --hls-variable: #1e40af;
-    --hls-operator: #4b5563;
-    --hls-punctuation-bracket: #4b5563;
-    --hls-punctuation-delimiter: #4b5563;
-    --hls-string: #047857;
-    --hls-property: #1e40af;
-    --hls-boolean: #990055;
-    --hls-number: #990055;
-    --hls-constant: #990055;
-    --hls-keyword: #0369a1;
-    --hls-keyword-control: #0369a1;
-    --hls-function: #be123c;
-    --hls-function-method: #be123c;
-    color: var(--hls-foreground);
-    @apply rounded-sm bg-gray-100 px-1 py-0.5 text-[0.9em] whitespace-pre-wrap dark:bg-dark-gray-975;
-
-    @variant dark {
-      --hls-foreground: #93c5fd;
-      --hls-variable: #93c5fd;
-      --hls-operator: #9ca3af;
-      --hls-punctuation-bracket: #9ca3af;
-      --hls-punctuation-delimiter: #9ca3af;
-      --hls-string: #6ee7b7;
-      --hls-property: #93c5fd;
-      --hls-boolean: #f9a8d4;
-      --hls-number: #f9a8d4;
-      --hls-constant: #f9a8d4;
-      --hls-keyword: #7dd3fc;
-      --hls-keyword-control: #7dd3fc;
-      --hls-function: #fda4af;
-      --hls-function-method: #fda4af;
-    }
+  .module-value {
+    @apply whitespace-pre-wrap text-emerald-700 dark:text-emerald-300;
   }
 
-  .module-inline[role="button"] {
-    @apply relative cursor-pointer hover:bg-gray-200 dark:hover:bg-dark-gray-800;
+  .copied {
+    --copy-icon: url("heroicons/16/solid/check.svg");
+  }
 
-    &:is(:hover, :focus-visible)::after {
-      content: "";
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%233b82f6'%3E%3Cpath d='M5 6.5A1.5 1.5 0 0 1 6.5 5h6A1.5 1.5 0 0 1 14 6.5v6a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 5 12.5v-6Z'/%3E%3Cpath d='M3.5 2A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11V6.5a3 3 0 0 1 3-3H11A1.5 1.5 0 0 0 9.5 2h-6Z'/%3E%3C/svg%3E");
-      @apply pointer-events-none absolute right-0 bottom-0 h-full max-h-[1lh] w-7 max-w-full rounded-sm bg-inherit mask-l-from-60% bg-size-[0.8rem] bg-position-[right_0.25rem_center] bg-no-repeat;
+  summary .module-label {
+    @apply select-all;
+  }
+
+  /* The icon sits after the value, so it doesn't cover short ones. */
+  [role="button"] {
+    @apply relative rounded-sm [--chip:var(--color-gray-200)] dark:[--chip:var(--color-dark-gray-800)];
+
+    &:is(.copied, :focus-visible, :hover) {
+      @apply z-1 -me-3.5 bg-(--chip) pe-3.5 ring-2 ring-(--chip);
+
+      &::after {
+        content: "";
+        mask: var(--copy-icon) right / 0.7rem no-repeat;
+        @apply pointer-events-none absolute right-0 bottom-0 h-[1.35em] w-3.5 bg-current;
+      }
+
+      /* The chip covers the link to the field. */
+      + .hash-link {
+        @apply opacity-0;
+      }
     }
   }
 
@@ -194,19 +248,27 @@ module-article .docs-content .module-doc {
     @apply text-blue-700 underline decoration-dotted underline-offset-2 hover:decoration-solid dark:text-blue-300;
   }
 
-  .module-namespace {
-    @apply font-normal text-gray-500 dark:text-gray-400;
+  .module-label:has(> .module-namespace) {
+    @apply font-mono;
   }
 
-  .module-columns {
-    @apply text-xs text-gray-600 dark:text-gray-400;
+  .module-namespace {
+    @apply font-normal text-gray-500 dark:text-gray-400;
   }
 
   .module-meta {
     @apply mt-1 mb-2 flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] leading-5 text-gray-600 dark:text-gray-400;
 
+    > * {
+      @apply max-w-full min-w-0;
+    }
+
     code {
       @apply ml-1 text-emerald-700 dark:text-emerald-300;
+    }
+
+    .module-type-link {
+      @apply inline-block max-w-[calc(100%_-_0.75rem)] truncate align-bottom;
     }
   }
 
@@ -220,110 +282,126 @@ module-article .docs-content .module-doc {
     }
   }
 
+  .module-limit {
+    @apply inline-block text-sm leading-[inherit];
+  }
+
+  :is(.module-facts, .module-limit) code {
+    @apply text-emerald-700 dark:text-emerald-300;
+  }
+
   .module-facts {
     @apply my-2 flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] leading-5 text-gray-600 dark:text-gray-400;
 
-    code {
-      @apply text-emerald-700 dark:text-emerald-300;
+    /* An underline would hide the underscores in the names. */
+    a[target] {
+      &,
+      code {
+        @apply text-blue-700 no-underline underline-offset-4 hover:underline dark:text-blue-300;
+      }
     }
   }
 
-  .module-type-link[aria-expanded]::after {
-    content: "";
-    margin: 0 0.2rem 0.15rem 0.5rem;
-    @apply inline-block size-[0.4rem] rotate-45 border-0 border-r-[1.5px] border-b-[1.5px] border-solid border-current;
-  }
+  .module-choices {
+    grid-template-columns: auto repeat(var(--choices), auto) 1fr;
+    @apply @container relative z-1 -mb-px grid max-w-none [scrollbar-width:none] items-baseline gap-0 overflow-x-auto text-[0.9375rem] leading-6 whitespace-nowrap text-inherit!;
 
-  .module-type-link[aria-expanded="true"]::after {
-    @apply rotate-225 align-middle;
-  }
+    > .choices-title {
+      @apply sticky start-0 col-span-full me-5 w-fit font-semibold text-gray-900 dark:text-white;
 
-  type-inspector {
-    @apply @container my-2 block min-w-0 scroll-mt-16 rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm dark:border-dark-gray-700 dark:bg-dark-gray-975;
-
-    type-breadcrumbs {
-      @apply sticky top-12 z-10 -mx-4 -mt-3 flex items-center gap-2 rounded-t-md bg-gray-50 px-4 py-3 text-sm text-blue-700 dark:bg-dark-gray-975 dark:text-blue-300;
-
-      nav,
-      ol {
-        @apply m-0 flex min-w-0 items-center gap-2 p-0 text-xs;
+      @container (width >= 35rem) {
+        @apply static col-auto;
       }
+    }
 
-      nav {
-        @apply flex-1;
-      }
+    /* A link to the docs, not a tab. */
+    > .module-choice ~ :not(.module-choice) {
+      @apply -col-end-1 justify-self-end text-sm text-gray-600 dark:text-gray-400;
+    }
 
-      nav > ol {
-        @apply overflow-hidden py-1;
-      }
+    > .module-choice {
+      @apply contents;
 
-      nav > ol > li {
-        @apply shrink-0 whitespace-nowrap;
-      }
+      > :is(a, button, code) {
+        @apply me-5 cursor-pointer border-b-2 border-transparent px-0.5 pt-1.5 pb-2 font-sans text-sm font-medium text-gray-600 no-underline hover:text-gray-900 dark:text-gray-400 dark:hover:text-white;
 
-      nav > ol > li:only-child {
-        @apply block truncate;
-      }
-
-      details {
-        @apply shrink-0;
-        summary {
-          @apply cursor-pointer list-none rounded-sm px-2 py-1 text-base leading-5 hover:bg-gray-200 dark:hover:bg-dark-gray-800;
-        }
-        summary::-webkit-details-marker {
+        &::after {
           @apply hidden;
         }
-        ol {
-          @apply absolute inset-x-2 top-full block max-h-56 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-md dark:border-dark-gray-700 dark:bg-dark-gray-900;
-        }
-        li button {
-          @apply w-full px-3 py-2;
-        }
       }
 
-      ol {
-        @apply list-none font-mono;
-      }
-
-      li {
-        @apply flex min-w-0 items-center gap-2;
-      }
-
-      nav > ol > li + li::before {
-        content: "›";
-        @apply text-base text-gray-400;
-      }
-
-      [aria-current] {
-        @apply font-semibold text-gray-700 dark:text-gray-200;
-      }
-
-      button {
-        @apply cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500;
-      }
-
-      li button {
-        @apply min-w-0 text-left hover:underline;
-      }
-
-      > button {
-        @apply -my-1 -mr-1 ml-auto size-8 shrink-0 text-xl text-gray-600 no-underline hover:bg-gray-200 hover:text-gray-950 dark:text-gray-300 dark:hover:bg-dark-gray-800 dark:hover:text-white;
+      > em {
+        @apply sticky start-0 order-1 col-span-full hidden w-[100cqi] border-t border-(--line) py-2 whitespace-normal not-italic;
       }
     }
 
-    > .module-component {
-      @apply mt-1 border-0 pt-0;
-
-      > h3 {
-        @apply mt-0 text-base;
+    > .selected {
+      > :is(a, button, code) {
+        @apply border-current text-gray-900 dark:text-white;
       }
+
+      &:not(.with-fields) > em {
+        @apply -mt-px block;
+      }
+    }
+
+    + .module-fields {
+      @apply mt-0;
+    }
+
+    &:has(> .with-fields:not(.selected)) ~ .module-fields {
+      @apply hidden;
+    }
+
+    /* The tabs can't be switched, so list every shape. */
+    @variant noscript {
+      @apply mb-2 block whitespace-normal;
+
+      > .module-choice {
+        @apply block;
+
+        > :is(a, button, code) {
+          @apply me-1 cursor-auto border-0 p-0 text-gray-900 dark:text-white;
+        }
+
+        > em {
+          @apply static inline! border-0 p-0 text-sm;
+        }
+      }
+    }
+  }
+
+  a[aria-expanded] {
+    &::after {
+      content: "";
+      @apply relative -top-0.5 ms-1.5 me-0.5 inline-block size-[0.4rem] rotate-45 border-0 border-r-[1.5px] border-b-[1.5px] border-solid border-current;
+    }
+
+    &[aria-expanded="true"]::after {
+      @apply top-0 rotate-225;
+    }
+  }
+
+  @media (pointer: coarse) {
+    :is(
+      .module-meta .module-type-link,
+      .module-meta summary,
+      .value-picker > summary
+    ) {
+      @apply relative;
+
+      &::before {
+        content: "";
+        @apply absolute -inset-x-2 -inset-y-2.5;
+      }
+    }
+
+    .module-facts a:is([aria-expanded], [target]) {
+      @apply inline-block py-1;
     }
   }
 
   @variant print {
-    type-inspector type-breadcrumbs {
-      @apply hidden;
-    }
     .module-type-library[hidden] {
       @apply block!;
     }
@@ -331,6 +409,17 @@ module-article .docs-content .module-doc {
 
   module-values {
     @apply block w-full min-w-0;
+  }
+
+  /* Folded before the script runs, so the page doesn't jump. */
+  @media screen and (scripting: enabled) {
+    module-values:not(:has(> .value-picker)) {
+      @apply h-lh overflow-clip;
+    }
+
+    .module-meta > span > .module-example {
+      @apply hidden;
+    }
   }
 
   .value-picker {
@@ -346,8 +435,17 @@ module-article .docs-content .module-doc {
     .value-list {
       @apply grid max-h-80 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-1 overflow-y-auto overscroll-contain p-1;
     }
-    button {
+    .value-list > * {
       @apply cursor-pointer rounded-sm px-2 py-1 text-left font-mono wrap-anywhere text-emerald-700 hover:bg-gray-100 dark:text-emerald-300 dark:hover:bg-dark-gray-800;
+    }
+    .copied {
+      @apply relative;
+
+      &::after {
+        content: "";
+        mask: var(--copy-icon) center / 0.8rem no-repeat;
+        @apply absolute inset-y-0 end-0 w-6 bg-current;
+      }
     }
   }
 
@@ -362,16 +460,7 @@ module-article .docs-content .module-doc {
       @apply relative -ms-(--gutter) flex min-h-11 items-center rounded-sm py-1 ps-(--gutter) pr-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100;
 
       &::after {
-        @apply absolute start-2 -rotate-45;
-      }
-
-      @variant max-lg {
-        @apply pe-8;
-
-        &::after {
-          inset-inline-start: auto;
-          @apply end-3;
-        }
+        @apply absolute start-[calc((var(--gutter)_-_0.625rem)_/_2)] -rotate-45 max-lg:size-1.5;
       }
 
       &:hover .hash-link {
@@ -385,11 +474,15 @@ module-article .docs-content .module-doc {
       > :is(h2, h3, h4, h5, h6) {
         @apply m-0 min-w-0 flex-1 text-gray-900 dark:text-gray-200;
       }
+
+      > h4 {
+        @apply text-lg md:text-xl;
+      }
     }
   }
 
   .module-component {
-    @apply mt-8 border-t border-gray-200 pt-6 dark:border-dark-gray-700;
+    @apply mt-8;
 
     > .module-disclosure {
       @apply mt-0;
@@ -397,55 +490,413 @@ module-article .docs-content .module-doc {
 
     > :is(h2, h3, h4, h5, h6),
     > .module-disclosure > summary > :is(h2, h3, h4, h5, h6) {
-      @apply mt-0 font-mono text-lg font-semibold md:text-xl;
+      @apply mt-0 font-mono text-lg font-semibold;
+    }
+  }
+
+  .module-fields {
+    --columns: minmax(0, 1fr) var(--type) var(--default);
+    --type: 5.875rem;
+    --default: 6.125rem;
+    contain-intrinsic-height: auto
+      calc(var(--rows) * var(--row-height, 10.25rem));
+    @apply my-3 border border-(--line) text-base [content-visibility:auto];
+
+    @container (width >= 40rem) {
+      --row-height: 7.5rem;
+      --columns: minmax(var(--names), 28fr) var(--type) var(--default)
+        minmax(0, 48.5fr);
+      --type: 5.5rem;
+      --default: 5.75rem;
+    }
+
+    &.no-type {
+      --type: 0fr;
+    }
+
+    &.no-default {
+      --default: 0fr;
+    }
+  }
+
+  :is(.module-columns, .module-field) {
+    grid-template-columns: var(--columns);
+    @apply relative grid;
+
+    > * {
+      @apply col-span-full px-2;
+    }
+
+    > .name {
+      @apply col-1;
+    }
+
+    > .type {
+      @apply col-2;
+    }
+
+    > .default {
+      @apply col-3;
+    }
+  }
+
+  .module-columns {
+    @apply bg-[#a5f1b2] py-1.5 text-[0.9375rem] leading-5 font-bold dark:bg-dark-gray-950;
+
+    > .description {
+      @apply hidden;
     }
   }
 
   .module-field {
-    @apply mt-4 border-t border-gray-200 pt-3 text-sm dark:border-dark-gray-700;
+    --parent-depth: var(--depth, 0);
+    --indent: calc(0.5rem + var(--depth, 0) * var(--step));
+    @apply border-t border-(--line) bg-(--row) py-2.5;
+
+    /* Room for the copy icon at the edge of the table. */
+    @container (width < 40rem) {
+      > .module-meta > .default {
+        @apply pe-4;
+      }
+    }
+
+    &:nth-child(odd) {
+      @apply bg-(--row-alt);
+    }
+
+    > * {
+      @apply ps-(--indent);
+    }
 
     > :is(h2, h3, h4, h5, h6) {
-      @apply m-0 font-mono text-sm font-semibold;
+      @apply col-1 m-0 text-[0.9375rem] leading-6 font-medium dark:text-white;
     }
 
     > .module-meta {
-      @apply mt-1 mb-0 items-baseline gap-x-3;
-    }
-
-    @container (width >= 35rem) {
-      @apply grid grid-cols-[fit-content(45%)_minmax(0,1fr)] items-baseline;
+      @apply contents;
 
       > * {
-        @apply col-span-full;
+        @apply row-1 px-2 leading-6;
       }
 
-      > :is(h2, h3, h4, h5, h6) {
-        @apply col-1;
+      > .type {
+        @apply col-2;
       }
 
-      > .module-meta {
-        @apply col-2 mt-0;
+      > .default {
+        @apply col-3;
+      }
+
+      > .empty code {
+        @apply text-gray-500 dark:text-gray-400;
+      }
+
+      strong {
+        @apply sr-only;
+      }
+
+      code {
+        @apply ml-0 text-[0.8125rem];
+      }
+
+      .module-wide {
+        @apply text-[0.6875rem];
+      }
+
+      > .type code {
+        @apply font-sans text-[0.9375rem] text-gray-900 dark:text-gray-200;
+      }
+
+      .module-type-link {
+        @apply max-w-full whitespace-normal no-underline;
       }
     }
 
-    > .module-meta .sr-only + code {
-      @apply ml-0 rounded-sm bg-gray-100 px-1.5 py-px text-gray-700 dark:bg-dark-gray-800 dark:text-gray-200;
+    > .module-long-default {
+      @apply relative z-1 order-1 col-span-full mx-2 mt-2 mb-1 max-w-none p-0;
+
+      /* Names that aren't in double quotes. */
+      pre.highlights {
+        --hls-foreground: var(--hls-string);
+      }
+    }
+
+    > .module-meta:not(:has(> details[open])) + .module-long-default {
+      @apply hidden;
+    }
+
+    > :is(p, .module-facts) {
+      @apply mx-0 my-0 max-w-none;
+    }
+
+    > table {
+      @apply ms-(--indent) me-2 mt-2 mb-1 table w-[calc(100%_-_var(--indent)_-_0.5rem)] max-w-none p-0 wrap-break-word;
+
+      :is(th, td):nth-child(n) {
+        @apply min-w-0 px-2;
+      }
     }
 
     > p {
-      @apply mx-0 mt-1 mb-0;
+      @apply text-[0.9375rem] leading-6 text-gray-700 dark:text-gray-300;
     }
 
-    > p + p {
-      @apply mt-[0.5em];
+    > .module-meta ~ p:first-of-type {
+      @apply mt-1;
     }
 
-    > :last-child {
-      @apply mb-0;
+    > .module-facts {
+      @apply text-sm leading-6 text-gray-700 dark:text-gray-300;
+    }
+
+    > :is(h2, h3, h4, h5, h6)[id] {
+      @apply pe-2;
+
+      /* Takes no space, as there is none between the columns. */
+      > .hash-link {
+        @apply absolute m-0 h-6 w-5 translate-none;
+
+        @media (hover: none) {
+          @apply hidden;
+        }
+      }
+    }
+  }
+
+  @container (width >= 40rem) {
+    :is(.module-columns, .module-field) {
+      /* Column lines, which nested rows cover with their own. */
+      &::before,
+      &::after {
+        content: "";
+        @apply pointer-events-none absolute inset-0 border-s border-(--line);
+      }
+
+      &::before {
+        @apply col-[2/3] border-e;
+      }
+
+      &::after {
+        @apply col-4;
+      }
+    }
+
+    .no-type > :is(.module-columns, .module-field)::before {
+      @apply col-[3/4];
+    }
+
+    .module-columns {
+      @apply items-center text-center text-base;
+
+      > .description {
+        @apply col-4 block;
+      }
     }
 
     .module-field {
-      @apply ml-4;
+      @apply py-1.5;
+
+      > * {
+        @apply col-4 ps-2;
+      }
+
+      > :is(h2, h3, h4, h5, h6) {
+        @apply ps-(--indent) text-base leading-6;
+      }
+
+      > table {
+        @apply ms-2 w-[calc(100%_-_1rem)];
+      }
+
+      > p {
+        @apply mt-0! text-base leading-6 text-inherit;
+      }
+
+      > .module-meta > .type code {
+        @apply text-base;
+      }
+
+      .module-wide {
+        @apply text-[0.8125rem];
+      }
+    }
+  }
+
+  .module-field > :is(.module-type, .module-fields) {
+    --depth: calc(var(--parent-depth) + 1);
+  }
+
+  /* Nested rows run edge to edge, so their columns line up with the parent. */
+  .module-type,
+  .module-field > .module-fields {
+    --row: var(--nested);
+    --row-alt: var(--nested-alt);
+    @apply relative z-1 order-2 col-span-full mt-2.5 mb-0 border-0 border-t border-(--line) bg-(--row) p-0;
+
+    &:last-child {
+      @apply -mb-2.5;
+    }
+
+    @container (width >= 40rem) {
+      @apply mt-1.5 last:-mb-1.5;
+    }
+
+    .module-columns {
+      @apply hidden;
+    }
+
+    .module-columns + .module-field {
+      @apply border-t-0;
+    }
+
+    .module-fields {
+      --type: inherit;
+      --default: inherit;
+      --columns: inherit;
+    }
+  }
+
+  .module-field:has(> :is(.module-type, .module-fields))
+    > :is(h2, h3, h4, h5, h6) {
+    @apply font-bold;
+  }
+
+  /* The lines of the tree, from each parent down to its fields. */
+  .module-field .module-field {
+    --middle: 1.375rem;
+
+    @container (width >= 40rem) {
+      --middle: 1.125rem;
+    }
+
+    > :is(h2, h3, h4, h5, h6) {
+      &::before,
+      &::after {
+        content: "";
+        inset-inline-start: calc(1rem + (var(--depth) - 1) * var(--step));
+        @apply pointer-events-none absolute z-2 bg-(--tree);
+      }
+
+      &::before {
+        @apply inset-y-0 w-px;
+      }
+
+      &::after {
+        @apply top-(--middle) h-px w-3;
+      }
+    }
+
+    &:last-child > :is(h2, h3, h4, h5, h6)::before {
+      @apply bottom-auto h-(--middle);
+    }
+  }
+
+  /* Names get more room with each level. Deep levels scroll sideways on phones. */
+  :is(.module-fields, .module-type):not(:is(.module-field, .module-type) *) {
+    --levels: 0;
+    --names: calc(10rem + var(--levels) * var(--step));
+
+    @container (width >= 40rem) {
+      --names: calc(14.5rem + var(--levels) * var(--step));
+    }
+
+    &:has(.module-field .module-field) {
+      --levels: 1;
+    }
+
+    &:has(.module-field .module-field .module-field) {
+      --levels: 2;
+      @apply overflow-x-auto;
+
+      > * {
+        min-width: calc(var(--names) + 12rem);
+
+        @container (width >= 40rem) {
+          min-width: calc(var(--names) / 0.4);
+        }
+      }
+
+      .module-field > :is(p, .module-facts) {
+        @apply max-w-[100cqi];
+      }
+    }
+
+    &:has(.module-field .module-field .module-field .module-field) {
+      --levels: 3;
+    }
+
+    &:has(
+      .module-field .module-field .module-field .module-field .module-field
+    ) {
+      --levels: 4;
+    }
+
+    &:has(
+      .module-field
+        .module-field
+        .module-field
+        .module-field
+        .module-field
+        .module-field
+    ) {
+      --levels: 5;
+    }
+  }
+
+  .module-disclosure > .module-type {
+    @apply mt-0 mb-3 border-x border-b;
+  }
+
+  .module-type > p {
+    @apply m-0 max-w-none border-b border-(--line) bg-(--title) py-1.5 ps-[calc(0.5rem+var(--depth,0)*var(--step))] pe-2 text-[0.9375rem] leading-6 font-semibold text-gray-900 dark:text-white;
+  }
+
+  .module-type > .module-component {
+    @apply m-0;
+
+    > :is(p, .module-facts):not([hidden]) + .module-fields {
+      @apply border-t!;
+    }
+
+    > :not(.module-fields, .module-type) {
+      @apply mx-2 max-w-none;
+    }
+
+    > :is(h2, h3, h4, h5, h6) {
+      @apply sr-only;
+    }
+
+    > .module-meta {
+      @apply hidden;
+    }
+
+    > :is(p, .module-facts) {
+      @apply ps-[calc(var(--depth,0)*var(--step))];
+    }
+
+    /* The indent is a border, as tabs would scroll through padding. */
+    > .module-choices {
+      border-inline-start: calc(0.5rem + var(--depth, 0) * var(--step)) solid
+        transparent;
+      background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px
+        no-repeat border-box var(--title);
+      @apply mx-0 mt-0 -mb-px ps-0 pe-2 pt-1.5 last:mb-0;
+
+      @container (width >= 40rem) {
+        @apply pt-0;
+      }
+    }
+
+    > p:not([hidden]) + .module-choices {
+      @apply border-t border-t-(--line);
+    }
+
+    > :is(.module-fields, .module-type) {
+      @apply m-0;
+    }
+
+    > .module-fields {
+      @apply border-0;
     }
   }
 
@@ -456,6 +907,16 @@ module-article .docs-content .module-doc {
   /* :nth-child(n) outranks the striped rows of the original pages. */
   tr:nth-child(n) > :is(th, td):nth-child(n) {
     @apply border border-gray-200 bg-transparent! px-3 py-2 text-left align-top dark:border-dark-gray-700;
+  }
+
+  @container (width < 35rem) {
+    table {
+      @apply text-xs;
+    }
+
+    tr:nth-child(n) > :is(th, td):nth-child(n) {
+      @apply px-2;
+    }
   }
 
   thead {
@@ -498,6 +959,7 @@ module-article .docs-content .module-doc {
 
   @container (width < 35rem) {
     .module-facts-table {
+      --bleed: 0rem;
       @apply border border-gray-200 wrap-anywhere dark:border-dark-gray-700;
 
       > :is(thead, tbody),
@@ -542,20 +1004,26 @@ module-article .docs-content .module-doc {
   }
 
   .module-example {
-    @apply my-3 flex flex-row-reverse items-start rounded-md bg-gray-100 dark:bg-dark-gray-975;
+    @apply my-3 flex flex-row-reverse items-start rounded-md border border-gray-300 bg-gray-50 dark:border-dark-gray-700 dark:bg-dark-gray-975;
+
+    @variant max-lg {
+      @apply relative overflow-hidden;
+
+      > .copy-snippet {
+        @apply absolute end-0 bg-inherit;
+      }
+    }
 
     .copy-snippet {
-      --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black'%3E%3Cpath d='M5 6.5A1.5 1.5 0 0 1 6.5 5h6A1.5 1.5 0 0 1 14 6.5v6a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 5 12.5v-6Z'/%3E%3Cpath d='M3.5 2A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11V6.5a3 3 0 0 1 3-3H11A1.5 1.5 0 0 0 9.5 2h-6Z'/%3E%3C/svg%3E");
       @apply mt-2 mr-2 shrink-0 cursor-pointer rounded-sm p-1 text-gray-500 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-gray-800 dark:hover:text-gray-100;
 
       &::before {
         content: "";
-        mask: var(--icon) center / contain no-repeat;
+        mask: var(--copy-icon) center / contain no-repeat;
         @apply block size-4 bg-current;
       }
 
       &.copied {
-        --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black'%3E%3Cpath fill-rule='evenodd' d='M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z' clip-rule='evenodd'/%3E%3C/svg%3E");
         @apply text-green-700 dark:text-green-400;
       }
     }
@@ -572,18 +1040,23 @@ module-article .docs-content .module-doc {
         --hls-property: #93c5fd;
         --hls-string: #6ee7b7;
       }
+
+      /* iOS keeps a layer for every scroller, and hundreds can crash the page. */
+      @supports (-webkit-touch-callout: none) {
+        @apply overflow-visible text-xs wrap-anywhere whitespace-pre-wrap;
+      }
     }
   }
 
   .module-examples {
-    @apply my-3 rounded-md bg-gray-100 py-2 dark:bg-dark-gray-975;
+    @apply my-3 rounded-md border border-gray-300 bg-gray-50 py-2 dark:border-dark-gray-700 dark:bg-dark-gray-975;
 
     .module-example {
-      @apply m-0 items-baseline pr-12 pl-4;
+      @apply m-0 items-baseline border-0 pr-12 pl-4;
     }
 
-    .copy-snippet {
-      @apply m-0 self-start;
+    .module-example > .copy-snippet {
+      @apply static m-0 self-start bg-transparent;
 
       @media (hover: hover) and (pointer: fine) {
         @apply opacity-0;
@@ -601,6 +1074,13 @@ module-article .docs-content .module-doc {
   }
 }
 
+/* On phones, it would cover the default values while reading down. */
+@variant max-lg {
+  #back-to-top.scrolling-down {
+    @apply hidden;
+  }
+}
+
 .sidebar-group > summary {
   @apply z-1;
 }
@@ -611,11 +1091,7 @@ module-nav {
   }
 
   .sidebar-id {
-    @apply block w-full rounded-md px-2 py-1 text-sm wrap-break-word text-gray-800 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-dark-gray-900 dark:hover:text-gray-200;
-
-    &[aria-current="location"] {
-      @apply bg-gray-100 text-blue-600 dark:bg-dark-gray-900 dark:text-blue-500;
-    }
+    @apply block w-full rounded-md px-2 py-1 text-sm wrap-break-word;
   }
 
   .sidebar-id > span {
@@ -626,8 +1102,23 @@ module-nav {
     @apply float-left w-[calc(100%_-_2rem)];
   }
 
+  /* Below the section's own sticky title. */
+  li:has(> details[open]) > .sidebar-id,
+  details[open] > summary {
+    @apply sticky top-[2.5625rem] bg-white dark:bg-dark-gray-950;
+  }
+
   summary {
     @apply flex h-7 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-gray-900 dark:hover:text-gray-200;
+
+    /* The two borders are off the center of their box. */
+    &::after {
+      @apply translate-x-0.5;
+    }
+  }
+
+  details[open] > summary::after {
+    @apply translate-x-0 -translate-y-0.5;
   }
 
   details > ul {
@@ -640,14 +1131,14 @@ module-nav {
 }
 
 /* Without JavaScript, desktop readers use the sidebar's native lists. Phones
-   show only the article. */
+   show only the doc. */
 @variant noscript {
   .navbar :is(#sidebar-toggle, astro-island),
   .sidebar > :not(sidebar-content) {
     @apply hidden;
   }
 
-  module-article .copy-snippet {
+  module-doc .copy-snippet {
     @apply hidden;
   }
 

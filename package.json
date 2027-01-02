@@ -33,6 +33,7 @@
     "@pierre/highlights": "^0.7.0",
     "astro": "^7.5.4",
     "clsx": "^2.1.1",
+    "heroicons": "^2.2.0",
     "htmlparser2": "^12.0.0",
     "i18next": "^27.2.17",
     "nanostores": "^1.5.5",

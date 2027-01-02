@@ -1,5 +1,3 @@
-import { navigate } from "astro:transitions/client";
-
 import { memo, useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FunctionComponent } from "react";
 
@@ -13,6 +11,13 @@ import { getLink, getMinorVersionTitle } from "@lib/util";
 import { compareBedrockVersions, resolveFileName } from "@lib/versions/helpers";
 import type { CompressedVersions } from "@lib/versions/transform";
 import { decompressVersions } from "@lib/versions/transform";
+
+// Loaded on demand, or the router would restore the scroll position of a long
+// page before all of it has arrived.
+const navigate = async (href: string) => {
+  const router = await import("astro:transitions/client");
+  return router.navigate(href);
+};
 
 interface Props {
   major: string;
@@ -124,7 +129,7 @@ const SidebarSelectors: FunctionComponent<Props> = ({
     const newFile = resolveFileName(file, files);
     if (!newFile) return;
     const link = getLink(major, minor, newFile, tags, true);
-    navigate(link);
+    void navigate(link);
   };
 
   const onFileChange = ({
@@ -132,7 +137,7 @@ const SidebarSelectors: FunctionComponent<Props> = ({
   }: ChangeEvent<HTMLSelectElement>) => {
     if (!tags) return;
     const link = getLink(major, minor, value, tags, true);
-    navigate(link);
+    void navigate(link);
   };
 
   return (

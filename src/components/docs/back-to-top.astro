@@ -44,9 +44,12 @@ import { ChevronUpIcon } from "@heroicons/react/20/solid";
     const button = document.getElementById("back-to-top");
     if (!button) return;
 
+    let previous = window.pageYOffset;
     const checkScrollTop = () => {
-      const shouldShow = window.pageYOffset > 400;
-      button.classList.toggle("visible", shouldShow);
+      const current = window.pageYOffset;
+      button.classList.toggle("visible", current > 400);
+      button.classList.toggle("scrolling-down", current >= previous);
+      previous = current;
     };
 
     const scrollTop = () => {

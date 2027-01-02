@@ -22,7 +22,7 @@
       "title_beta": "{title} – Minecraft Bedrock Preview Documentation",
       "title_version": "{title} – Minecraft Bedrock {version} Documentation",
       "channel_stable": "stable version {version}",
-      "channel_beta": "preview build {version}",
+      "channel_beta": "preview version {version}",
       "source_version": "This page is archived under {{archive}}. The original document lists version {{source}}.",
       "channel_version": "version {version}",
       "description": "{title} documentation for Minecraft: Bedrock Edition, {channel}.",
@@ -47,7 +47,14 @@
       "copied": "Copied",
       "selected": "Selected",
       "filter": "Filter values",
-      "no_matches": "No matches"
+      "no_matches": "No matches",
+      "one": "Example",
+      "several": "Examples ({count})"
+    },
+    "type": {
+      "one_of": "One of:",
+      "each": "Each value in the {container}:",
+      "each_one_of": "Each value in the {container} is one of:"
     },
     "search": {
       "title": "Search"

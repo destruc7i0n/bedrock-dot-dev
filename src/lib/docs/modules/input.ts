@@ -47,22 +47,24 @@ export function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-export function readModule(raw: string, doc: DocIdentity): DocNode[] {
-  let value: unknown;
+export function parseJson(source: string, name: string): unknown {
   try {
-    value = JSON.parse(raw.replace(/^\uFEFF/, ""));
+    return JSON.parse(source.startsWith("\uFEFF") ? source.slice(1) : source);
   } catch {
-    throw new ModuleError("invalid module JSON");
+    throw new ModuleError(`invalid JSON in the ${name}`);
   }
-  const { data, error } = docModule.safeParse(value);
+}
+
+export function readModule(raw: string, doc: DocIdentity): DocNode[] {
+  const { data, error } = docModule.safeParse(parseJson(raw, "module"));
   if (error) {
     const [{ message, path }] = error.issues;
     throw new ModuleError(
       `${message} at ${z.core.toDotPath(["module", ...path])}`,
     );
   }
-  const { name, version = doc.minor, nodes } = data;
-  if (name !== doc.file || version !== doc.minor)
-    throw new ModuleError("module identity mismatch");
-  return nodes;
+  // The stamp is not always right: every module in 1.21.90.20 says 1.21.90.0.
+  // The archived page of the same release has to match the content instead.
+  if (data.name !== doc.file) throw new ModuleError("module identity mismatch");
+  return data.nodes;
 }

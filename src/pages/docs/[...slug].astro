@@ -60,7 +60,7 @@ const { page, alias } = Astro.props;
 const { major, minor, file, tags, modified } = page;
 const processedDoc = await loadPage(page);
 
-const { article, sidebar, headings, title: docTitle } = processedDoc;
+const { module, sidebar, headings, title: docTitle } = processedDoc;
 
 const documentTitle = docTitle.title || file || "Documentation";
 
@@ -112,7 +112,7 @@ const ogImageUrl = getOgImageUrl({ file, version: versionParam });
 
     <meta name="docsearch:language" content={Locale.English} />
     <link rel="expect" href="#end-of-content" blocking="render" />
-    {article && <link rel="stylesheet" href={moduleStyles} />}
+    {module && <link rel="stylesheet" href={moduleStyles} />}
     {
       markdownHref && (
         <link rel="alternate" type="text/markdown" href={markdownHref} />

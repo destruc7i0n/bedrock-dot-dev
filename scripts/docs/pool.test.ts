@@ -276,7 +276,7 @@ test("adding, changing and removing a module only affects its page", async () =>
   await saveModule(doc, "New");
   expect(await run()).toMatchObject({ cached: 2, processed: 1, modules: 1 });
   expect(await read()).toMatchObject({
-    article: { page: { name: doc.file } },
+    module: { page: { name: doc.file } },
   });
   expect(await run()).toMatchObject({ cached: 3, modules: 1 });
   await saveModule(doc, "Updated");
@@ -285,7 +285,7 @@ test("adding, changing and removing a module only affects its page", async () =>
 
   await rm(modulePath(doc));
   expect((await run()).digests).toEqual(before.digests);
-  expect((await read()).article).toBeUndefined();
+  expect((await read()).module).toBeUndefined();
 });
 
 test("both formats fall back to HTML and report why, also from the cache", async () => {
@@ -313,7 +313,7 @@ test("both formats fall back to HTML and report why, also from the cache", async
 test("block data only affects a page with a module", async () => {
   const doc = job("1.20.0.1", "Addons");
   await writeFile(sourcePath(doc), html("Addons"));
-  const path = join(sourceDir, getMetadataPaths(doc)[0]);
+  const path = join(sourceDir, getMetadataPaths(doc)[0][1]);
   await mkdir(dirname(path), { recursive: true });
   const plain = await run([doc]);
   await writeFile(path, "{}");

@@ -65,7 +65,7 @@ export const getDocDigest = (
       getDocKey(job),
       !!job.withMarkdown,
       module === undefined ? null : sha256(module),
-      metadata?.map((file) => file && sha256(file)) ?? null,
+      metadata ? sha256(JSON.stringify(metadata)) : null,
       fallbackReason ?? null,
     ]),
     html,

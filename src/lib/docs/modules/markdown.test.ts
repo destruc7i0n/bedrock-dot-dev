@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { DomUtils, parseDocument } from "htmlparser2";
 
 import { renderModuleMarkdown } from "./markdown";
-import type { ModuleColumn, ModuleDocument, ModuleNode } from "./model";
+import type { ModuleColumn, ModuleModel, ModuleNode } from "./model";
 
 const columns: ModuleColumn[] = [
   { key: "name", label: "Name" },
@@ -11,7 +11,7 @@ const columns: ModuleColumn[] = [
   { key: "description", label: "Description" },
 ];
 
-function render(nodes: ModuleNode[], document: Partial<ModuleDocument> = {}) {
+function render(nodes: ModuleNode[], document: Partial<ModuleModel> = {}) {
   return renderModuleMarkdown({
     page: { name: "Test", level: 1, nodes },
     generatedTitle: "TEST DOCUMENTATION",
@@ -51,11 +51,7 @@ test("the page is the only title, with its own content and no index", () => {
   const { all, text } = parse(markdown);
   expect(text("h1")).toEqual(["Things (b)"]);
   expect(text("h2")).toEqual(["x|y", "Examples"]);
-  expect(all("a").map(({ attribs }) => attribs.id)).toEqual([
-    "Index",
-    "Things (b)",
-    "x|y",
-  ]);
+  expect(all("a")).toHaveLength(0);
   expect(text("p").slice(0, 2)).toEqual([
     "Version: 1.26.70.3",
     "This is a preview.",
@@ -100,8 +96,11 @@ test("definitions nest their fields and keep the original column labels", () => 
   expect(text("h3")).toEqual(["minecraft:rule"]);
   expect(text("h4")).toEqual(["from"]);
   const lines = text("p");
-  for (const { label } of [...columns, ...required])
-    expect(lines.join("\n")).toContain(label);
+  expect(text("li")).toEqual([
+    "Type: JSON Object",
+    "Type: List<String>",
+    "Required?: false",
+  ]);
   expect(lines).toContain("Decides.");
   expect(lines).toContain("Then acts.");
   expect(text("code")).toEqual(["JSON Object", "List<String>", "false"]);
@@ -123,21 +122,22 @@ test("an empty type is left out, but every default is kept", () => {
   ]);
   expect(markdown).toEndWith(`### a
 
-Default Value: \`1\`
+- Default Value: \`1\`
 
 ### b
 
-Default Value: \`0\`
+- Default Value: \`0\`
 
 ### c
 
-Type: \`Integer\` · Default Value:
+- Type: \`Integer\`
+- Default Value:
 
 ### d
 `);
 });
 
-test("simple rows make a table without losing pipes, targets or values", () => {
+test("simple rows make a table without losing pipes or values", () => {
   const markdown = render([
     {
       name: "Rows",
@@ -158,7 +158,7 @@ test("simple rows make a table without losing pipes, targets or values", () => {
     },
   ]);
   expect(markdown).toContain("**List of rows**\n\n| Name | Type |");
-  const { all, text } = parse(markdown);
+  const { text } = parse(markdown);
   expect(text("th")).toEqual(columns.map(({ label }) => label));
   expect(text("td")).toEqual([
     "a|b",
@@ -168,7 +168,6 @@ test("simple rows make a table without losing pipes, targets or values", () => {
     ...["", "", "", "No name"],
     ...["empty", "", "", ""],
   ]);
-  expect(all("a").map((a) => a.attribs.id)).toEqual(["Index", "a|b"]);
 });
 
 test("one detailed row turns the whole table into sections, in order", () => {

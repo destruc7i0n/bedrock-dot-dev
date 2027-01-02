@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import { parseDocument } from "../html/parse";
 import { buildSidebar } from "../html/sidebar";
@@ -77,9 +77,9 @@ function build(edit: (page: ModuleNode) => void = enrich) {
   const parsed = parseDocument(html, doc.file);
   const outline = createOutline(doc.file, readModule(module, doc));
   const targets = parsed.edits.filter((edit) => "id" in edit);
-  const [index, article] = targets.filter(({ kind }) => kind === "heading");
+  const [index, title] = targets.filter(({ kind }) => kind === "heading");
   const sidebar = buildSidebar(parsed);
-  const ids = matchArchive(parsed, article.start, outline.roots);
+  const ids = matchArchive(parsed, title.start, outline.roots);
   const model = createModel(outline, {
     title: "WIDGETS DOCUMENTATION",
     notices: [],
@@ -95,7 +95,7 @@ function build(edit: (page: ModuleNode) => void = enrich) {
   const check = (changes: Partial<typeof output> = {}) => {
     const { html, markdown } = { ...output, ...changes };
     assertCoverage(
-      { parsed, index, article, sidebar },
+      { parsed, index, title, sidebar },
       model,
       ids,
       html,
@@ -107,16 +107,26 @@ function build(edit: (page: ModuleNode) => void = enrich) {
 
 type Output = "html" | "markdown";
 const tampered: [string, Output, string, string][] = [
-  ["a missing fact", "html", "<span>Returns <code>float</code></span>", ""],
-  ["a missing fact", "markdown", " · Returns: `float`", ""],
-  ["a changed value", "html", "<code>y</code>", "<code>z</code>"],
+  [
+    "a missing fact",
+    "html",
+    '<span>Returns <code class="module-value">float</code></span>',
+    "",
+  ],
+  ["a missing fact", "markdown", "<br>Returns: `float`", ""],
+  [
+    "a changed value",
+    "html",
+    '<code class="module-value">y</code>',
+    '<code class="module-value">z</code>',
+  ],
   ["a changed value", "markdown", "`x`, `y`", "`x`, `z`"],
   ["unescaped values", "html", "&lt;b&gt;", "<b>"],
   [
     "facts on another row",
     "html",
-    '<div class="module-facts"><span>pillar_axis <code>x</code>, <code>y</code></span></div></td></tr><tr><td>stone</td><td>',
-    '</td></tr><tr><td>stone</td><td><div class="module-facts"><span>pillar_axis <code>x</code>, <code>y</code></span></div>',
+    '<div class="module-facts"><span>pillar_axis <code class="module-value">x</code>, <code class="module-value">y</code></span></div></td></tr><tr><td>stone</td><td>',
+    '</td></tr><tr><td>stone</td><td><div class="module-facts"><span>pillar_axis <code class="module-value">x</code>, <code class="module-value">y</code></span></div>',
   ],
   [
     "facts on another row",
@@ -130,21 +140,18 @@ const tampered: [string, Output, string, string][] = [
     'href="#States.axis" data-astro-reload="">axis</a></span>',
     'href="#Usage" data-astro-reload="">axis</a></span>',
   ],
-  ["a changed target", "markdown", "(#States.axis)", "(#Usage)"],
   [
     "an external link",
     "html",
     '<a href="#States.open_(bit)" data',
     '<a href="https://example.com" data',
   ],
-  ["an external link", "markdown", "(#States.axis)", "(javascript:alert)"],
   [
     "a missing link",
     "html",
     '<a href="#States.axis" data-astro-reload="">axis</a></span>',
     "axis</span>",
   ],
-  ["a missing link", "markdown", "[axis](#States.axis)", "axis"],
   ["a link in prose", "html", "Read me.", '<a href="#Usage">Read me.</a>'],
   ["a link in prose", "markdown", "Read me.", "[Read me.](#Usage)"],
   [
@@ -168,6 +175,22 @@ for (const [name, format, from, to] of tampered)
     expect(() => check({ [format]: changed })).toThrow(ModuleError);
   });
 
+test("entities link to the file they are defined in", () => {
+  const { html, check } = build(({ nodes }) => {
+    const values = ["minecraft:cow", "minecraft:cod"];
+    const files = {
+      root: "https://example.com",
+      paths: ["entities/cow.json", "entities/fish.json"],
+    };
+    nodes![2].facts = [{ label: "Used by", values, files }];
+  });
+  check();
+  expect(html).toContain('href="https://example.com/entities/cow.json"');
+  expect(html).toContain('href="https://example.com/entities/fish.json"');
+  const changed = html.replace("cow.json", "pig.json");
+  expect(() => check({ html: changed })).toThrow(ModuleError);
+});
+
 test("rejects facts that cannot be shown", () => {
   const cases: Record<string, (page: ModuleNode) => void> = {
     "broken link": ({ nodes }) => {
@@ -184,30 +207,25 @@ test("rejects facts that cannot be shown", () => {
     expect(() => build(edit).check()).toThrow(reason);
 });
 
-const spies: { mockRestore(): void }[] = [];
-afterEach(() => {
-  for (const spy of spies.splice(0)) spy.mockRestore();
-});
 function prepare(edit: (page: ModuleNode) => void, source = html) {
-  const enrichModule = spyOn(enrichment, "enrichModule");
+  using enrichModule = spyOn(enrichment, "enrichModule");
   enrichModule.mockImplementation(edit);
-  const warn = spyOn(console, "warn").mockImplementation(() => {});
-  spies.push(enrichModule, warn);
-  const input = { html: source, module, metadata: ["{}"] };
-  return { page: prepareDoc(input, doc, true), enrichModule, warn };
+  const input = { html: source, module, metadata: { blocks: "{}" } };
+  const page = prepareDoc(input, doc, true);
+  return { page, enriched: enrichModule.mock.calls.length > 0 };
 }
 
 test("adds facts to a verified page", () => {
-  const { page, warn } = prepare(enrich);
-  expect(page.article).toBeDefined();
+  const { page } = prepare(enrich);
+  expect(page.module).toBeDefined();
   expect(getHtml(page)).toContain("module-facts");
   expect(page.markdown).toContain("pillar_axis: `x`, `y`");
-  expect(warn).not.toHaveBeenCalled();
+  expect(page.fallbackReason).toBeUndefined();
 });
 
 test("keeps the original module page if its optional data fails", () => {
   const plain = prepareDoc({ html, module }, doc, true);
-  expect(plain.article).toBeDefined();
+  expect(plain.module).toBeDefined();
   const failures: ((page: ModuleNode) => void)[] = [
     (page) => {
       enrich(page);
@@ -218,18 +236,16 @@ test("keeps the original module page if its optional data fails", () => {
     },
   ];
   for (const edit of failures) {
-    const { page, warn } = prepare(edit);
+    const { fallbackReason, ...page } = prepare(edit).page;
     expect(page).toEqual(plain);
-    expect(warn).toHaveBeenCalledTimes(1);
-    spies.splice(0).forEach((spy) => spy.mockRestore());
+    expect(fallbackReason).toStartWith("without metadata, ");
   }
 });
 
 test("never reads optional data for a module that differs", () => {
   const source = html.replace("Read me.", "Other text.");
-  const { page, enrichModule, warn } = prepare(enrich, source);
-  expect(page.article).toBeUndefined();
+  const { page, enriched } = prepare(enrich, source);
+  expect(page.module).toBeUndefined();
   expect(page.fallbackReason).toBeTruthy();
-  expect(enrichModule).not.toHaveBeenCalled();
-  expect(warn).not.toHaveBeenCalled();
+  expect(enriched).toBe(false);
 });

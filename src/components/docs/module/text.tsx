@@ -1,7 +1,6 @@
 import { Fragment } from "react";
 import type { FunctionComponent, ReactNode } from "react";
 
-import { highlightTokens } from "@lib/docs/highlight";
 import { inlineParts } from "@lib/docs/modules/model";
 
 export const Join: FunctionComponent<{ items: ReactNode[]; by: string }> = ({
@@ -15,25 +14,29 @@ export const Join: FunctionComponent<{ items: ReactNode[]; by: string }> = ({
     </Fragment>
   ));
 
-const InlineCode: FunctionComponent<{ source: string }> = ({ source }) => (
-  <code className="module-inline">
-    {highlightTokens(source, "javascript").map(({ text, color }, i) =>
-      color ? (
-        <span key={i} style={{ color }}>
-          {text}
-        </span>
-      ) : (
-        text
-      ),
-    )}
-  </code>
-);
+export const Breakable: FunctionComponent<{ text: string; marks: string }> = ({
+  text,
+  marks,
+}) => {
+  const parts = [""];
+  for (const character of text) {
+    parts[parts.length - 1] += character;
+    if (marks.includes(character)) parts.push("");
+  }
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+};
 
-// Text from the docs, which may have code between backticks.
 export const Authored: FunctionComponent<{ text: string }> = ({ text }) =>
   inlineParts(text).map((part, i) =>
     part.kind === "code" ? (
-      <InlineCode key={i} source={part.text} />
+      <code key={i} className="module-value text-[0.9em]">
+        {part.text}
+      </code>
     ) : (
       part.text
     ),

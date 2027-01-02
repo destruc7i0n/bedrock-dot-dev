@@ -1,5 +1,6 @@
 import { Parser } from "htmlparser2";
 
+import { headingLevels, isHeading } from "../headings";
 import type { CodeLanguage } from "../highlight";
 import type { Heading } from "../types";
 import { assignAnchors } from "./anchors";
@@ -44,9 +45,6 @@ const presentation = new Set([
   "cellpadding",
   "cellspacing",
 ]);
-const levels = new Map(
-  ["h1", "h2", "h3", "h4", "h5", "h6"].map((name, i) => [name, i + 1]),
-);
 
 // Only track the generator's structural elements. Documents also contain
 // literal examples like <float> that never have a corresponding close tag.
@@ -143,7 +141,7 @@ export function parseDocument(source: string, file: string, markdown = false) {
           edits.push({ kind: "remove", ...idAttribute });
       }
       if (pre) return;
-      const level = levels.get(tag);
+      const level = headingLevels.get(tag);
       if (
         attrs.id &&
         idAttribute &&
@@ -201,7 +199,7 @@ export function parseDocument(source: string, file: string, markdown = false) {
       const start = parser.startIndex;
       const end = implied ? start : parser.endIndex + 1;
       if (tag === "p" && heading) heading.innerEnd = start;
-      else if (levels.has(tag)) closeHeading(start, end);
+      else if (isHeading(tag)) closeHeading(start, end);
       else if (tag === "a") closeLink(end);
       else if (tag === "th" || tag === "td") tables.closeCell(start);
       else if (tag === "pre" && pre) {

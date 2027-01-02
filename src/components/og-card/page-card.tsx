@@ -1,3 +1,5 @@
+import type { ParseKeys } from "i18next";
+
 import { t } from "@lib/i18n";
 import { Tag } from "@lib/types";
 
@@ -62,7 +64,7 @@ export const PageCard = (props: PageCardProps) => {
   const isPacks = file === "Packs";
   const title = isPacks
     ? t("page.packs.website_title")
-    : t(`files.${key}`, { defaultValue: file });
+    : t(`files.${key}` as ParseKeys, { defaultValue: file });
   const heading = title.includes(" and ")
     ? title.replace(" and ", "\nand ")
     : title.replace(" ", "\n");

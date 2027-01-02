@@ -6,12 +6,12 @@ import type { DocChannel } from "@lib/seo";
 
 import DocsAlert from "./alert.astro";
 import DocMeta from "./meta.astro";
-import ModuleArticle from "./module/article.astro";
+import ModuleDoc from "./module/doc.astro";
 
 import "@styles/docs/container.css";
 
 interface Props {
-  doc: Pick<ProcessedDoc, "html" | "article">;
+  doc: ProcessedDoc;
   file: string;
   sourceVersion?: string;
   name: string;
@@ -37,8 +37,8 @@ const alerts = getDocAlerts(file, channel.minor);
       )
     }
     {
-      doc.article ? (
-        <ModuleArticle article={doc.article} />
+      doc.module ? (
+        <ModuleDoc {...doc.module} />
       ) : (
         <div
           class="docs-content text-gray-900 dark:text-gray-200"

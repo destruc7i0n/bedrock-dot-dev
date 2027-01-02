@@ -3,7 +3,7 @@ import type { FunctionComponent } from "react";
 import {
   inlineParts,
   type ModuleColumn,
-  type ModuleNode,
+  type PageNode,
 } from "@lib/docs/modules/model";
 
 import Content from "./content";
@@ -11,11 +11,11 @@ import { Heading, RowLink } from "./heading";
 import { Authored } from "./text";
 
 interface Props {
-  nodes: ModuleNode[];
+  nodes: PageNode[];
   columns: ModuleColumn[];
 }
 
-const NameCell: FunctionComponent<{ node: ModuleNode }> = ({ node }) => {
+const NameCell: FunctionComponent<{ node: PageNode }> = ({ node }) => {
   const { id, level, name = "" } = node;
   if (level) return <Heading node={node} />;
   const text = <Authored text={name} />;
@@ -29,10 +29,10 @@ const NameCell: FunctionComponent<{ node: ModuleNode }> = ({ node }) => {
   );
 };
 
-const Cell: FunctionComponent<{ node: ModuleNode; column: string }> = ({
-  node,
-  column,
-}) => {
+const Cell: FunctionComponent<{
+  node: PageNode;
+  column: ModuleColumn["key"];
+}> = ({ node, column }) => {
   switch (column) {
     case "name":
       return <NameCell node={node} />;
@@ -40,7 +40,7 @@ const Cell: FunctionComponent<{ node: ModuleNode; column: string }> = ({
       return <Content node={node} />;
     case "type":
       return node.type;
-    default:
+    case "default":
       return node.default;
   }
 };

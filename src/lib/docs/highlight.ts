@@ -1,4 +1,4 @@
-import { codeToHtml, codeToTokens, type Theme } from "@pierre/highlights";
+import { codeToHtml, type Theme } from "@pierre/highlights";
 
 export type CodeLanguage = "json" | "javascript";
 
@@ -29,19 +29,4 @@ export function highlightCode(source: string, lang: CodeLanguage) {
   return highlightSource(source, lang)
     .replace("<code>\r\n", "\r\n<code>")
     .replace("<code>\n", "\n<code>");
-}
-
-export function highlightTokens(source: string, lang: CodeLanguage) {
-  const parts: { text: string; color?: string }[] = [];
-  let end = 0;
-  for (const token of codeToTokens(source, { lang, theme }).tokens.flat()) {
-    if (!token.color) continue;
-    const next = token.offset + token.content.length;
-    if (token.offset > end)
-      parts.push({ text: source.slice(end, token.offset) });
-    parts.push({ text: source.slice(token.offset, next), color: token.color });
-    end = next;
-  }
-  if (end < source.length) parts.push({ text: source.slice(end) });
-  return parts;
 }
