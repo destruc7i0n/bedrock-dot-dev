@@ -5,7 +5,13 @@ import type { ModuleFact } from "@lib/docs/modules/model";
 import { Join, Link } from "./text";
 
 const Fact: FunctionComponent<ModuleFact> = ({ label, values, target }) => (
-  <span>
+  <span
+    className={
+      label === "Allowed values" && values.length > 12
+        ? "module-choices"
+        : undefined
+    }
+  >
     {target === undefined ? label : <Link id={target}>{label}</Link>}
     {values.length > 0 && " "}
     <Join

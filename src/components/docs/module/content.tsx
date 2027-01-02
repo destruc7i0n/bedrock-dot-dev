@@ -21,7 +21,7 @@ const ColumnList: FunctionComponent<{
   const shown = columns.every(({ key, label }) =>
     key === "name" || key === "description"
       ? label.toLowerCase() === key
-      : nodes.some((node) => node[key]),
+      : nodes.some((node) => !node.fromSchema && node[key]),
   );
   if (shown) return null;
   return (
@@ -50,14 +50,38 @@ const Children: FunctionComponent<Props> = ({ node }) => {
   );
 };
 
-const Content: FunctionComponent<Props> = ({ node }) => (
-  <>
-    <Description node={node} />
-    <Caption text={node.nodes_title} />
-    <Children node={node} />
-    <Caption text={node.examples_title} />
-    <Examples examples={node.examples ?? []} />
-  </>
-);
+const Content: FunctionComponent<Props> = ({ node }) => {
+  const { component, examples = [] } = node;
+  const body = (
+    <>
+      <Description node={node} />
+      <Caption text={node.nodes_title} />
+      <Children node={node} />
+    </>
+  );
+  const samples = (
+    <>
+      <Caption text={node.examples_title} />
+      <Examples examples={examples} />
+    </>
+  );
+  const hasBody =
+    node.description?.some((line) => line.trim()) ||
+    node.facts?.length ||
+    node.nodes?.length;
+  if (component && hasBody && examples.some((e) => e.name || e.text.length > 1))
+    return (
+      <div className="module-split">
+        <div>{body}</div>
+        <div className="module-samples">{samples}</div>
+      </div>
+    );
+  return (
+    <>
+      {body}
+      {samples}
+    </>
+  );
+};
 
 export default Content;

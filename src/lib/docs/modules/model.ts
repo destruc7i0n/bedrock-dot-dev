@@ -1,5 +1,5 @@
 import type { SidebarStructure, SidebarStructureGroup } from "../types";
-import { ModuleError, type DocNode } from "./input";
+import { ModuleError, type DocExample, type DocNode } from "./input";
 
 export interface ModuleColumn {
   key: "name" | "type" | "default" | "description";
@@ -12,13 +12,21 @@ export interface ModuleFact {
   target?: string;
 }
 
-export interface ModuleNode extends Omit<DocNode, "nodes"> {
+export interface ModuleExample extends DocExample {
+  facts?: ModuleFact[];
+}
+
+export interface ModuleNode extends Omit<DocNode, "nodes" | "examples"> {
   nodes?: ModuleNode[];
+  examples?: ModuleExample[];
   id?: string;
   level?: number;
   layout?: "table" | "definitions" | "fields";
   component?: boolean;
   columns?: ModuleColumn[];
+  fromSchema?: boolean;
+  typeTarget?: ModuleNode;
+  schemaTitle?: string;
   facts?: ModuleFact[];
 }
 
@@ -189,6 +197,7 @@ export function createOutline(name: string, nodes: DocNode[]): Outline {
 }
 
 interface Archive {
+  supplements?: ModuleNode[];
   title: string;
   notices: string[];
   sidebar: SidebarStructure;
@@ -207,7 +216,15 @@ export function allocateId(used: Set<string>, name: string): string {
 
 export function createModel(
   { page, roots }: Outline,
-  { title, notices, sidebar, ids, rowHeadings, reserved }: Archive,
+  {
+    title,
+    notices,
+    sidebar,
+    ids,
+    rowHeadings,
+    reserved,
+    supplements = [],
+  }: Archive,
 ): ModuleDocument {
   const used = new Set(reserved);
 
@@ -232,7 +249,9 @@ export function createModel(
   }
   // Without an owner, a name like "version" could match an ID elsewhere on the
   // site's pages.
-  assign({ nodes: roots }, "module", 1);
+  const sections = [...roots, ...supplements];
+  assign({ nodes: sections }, "module", 1);
+  if (supplements.length) page.nodes = [...(page.nodes ?? []), ...supplements];
 
   const [generatedTitle = "", name] =
     /^(.+?) DOCUMENTATION\b/.exec(title) ?? [];
@@ -242,7 +261,7 @@ export function createModel(
     page,
     generatedTitle: known ? generatedTitle : "",
     notices: rest ? [rest, ...notices] : notices,
-    sidebar: addFields(addSections(sidebar, roots, ids), roots),
+    sidebar: addFields(addSections(sidebar, sections, ids), sections),
   };
 }
 

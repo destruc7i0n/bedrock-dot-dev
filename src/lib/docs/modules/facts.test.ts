@@ -193,7 +193,7 @@ function prepare(edit: (page: ModuleNode) => void, source = html) {
   enrichModule.mockImplementation(edit);
   const warn = spyOn(console, "warn").mockImplementation(() => {});
   spies.push(enrichModule, warn);
-  const input = { html: source, module, metadata: "{}" };
+  const input = { html: source, module, metadata: ["{}"] };
   return { page: prepareDoc(input, doc, true), enrichModule, warn };
 }
 

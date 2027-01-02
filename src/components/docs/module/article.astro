@@ -23,6 +23,12 @@ const { article } = Astro.props;
 </module-article>
 
 <script>
+  import {
+    enableChoices,
+    enableTypes,
+    preventToggleSelection,
+  } from "./controls";
+
   function openAround(element: Element | null) {
     let opened = false;
     let details = element?.closest("details");
@@ -42,6 +48,11 @@ const { article } = Astro.props;
     connectedCallback() {
       this.listeners = new AbortController();
       const { signal } = this.listeners;
+      this.addEventListener("mousedown", preventToggleSelection, { signal });
+      const copy = (text: string, element: HTMLElement) =>
+        void this.copyText(text, element);
+      enableTypes(this, copy);
+      enableChoices(this, copy);
       const early = { signal, capture: true };
       document.addEventListener("astro:page-load", this.reveal, early);
       window.addEventListener("hashchange", this.reveal, early);

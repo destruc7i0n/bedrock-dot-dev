@@ -24,7 +24,7 @@ export interface DocIdentity {
 export interface DocInput {
   html: string;
   module?: string;
-  metadata?: string;
+  metadata?: (string | undefined)[];
   fallbackReason?: string;
 }
 

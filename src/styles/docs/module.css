@@ -33,7 +33,7 @@ module-article > [role="status"]:not(.sr-only, :empty) {
 }
 
 module-article .docs-content {
-  @apply max-w-184 wrap-break-word;
+  @apply max-w-304 overflow-x-clip wrap-break-word;
 
   :is(h1, h2, h3, h4, h5, h6, tr):target {
     @apply bg-blue-50 dark:bg-blue-950;
@@ -61,6 +61,35 @@ module-article .docs-content .module-doc {
     @apply mx-0 my-[0.5em];
   }
 
+  :is(
+    .module-field,
+    .module-example,
+    .module-examples,
+    .module-meta,
+    .module-facts,
+    .module-disclosure > summary
+  ) {
+    @apply max-w-[min(100%,46rem)];
+  }
+
+  @container (width >= 60rem) {
+    .module-split {
+      @apply grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-8;
+
+      > :first-child {
+        @apply @container;
+      }
+    }
+
+    .module-samples {
+      @apply sticky top-16 max-h-[calc(100svh_-_5rem)] min-w-0 overflow-auto text-sm;
+
+      > p {
+        @apply text-sm font-medium text-gray-600 dark:text-gray-300;
+      }
+    }
+  }
+
   h2 {
     @apply mt-8 mb-2 text-xl md:text-2xl;
   }
@@ -78,8 +107,6 @@ module-article .docs-content .module-doc {
     @apply mt-6 mb-2 text-base font-semibold;
   }
 
-  /* The space at the end is for the copy icon, so showing it moves nothing.
-     As padding, it stays with the last character when the code wraps. */
   .module-inline {
     --hls-foreground: #1e40af;
     --hls-variable: #1e40af;
@@ -96,7 +123,7 @@ module-article .docs-content .module-doc {
     --hls-function: #be123c;
     --hls-function-method: #be123c;
     color: var(--hls-foreground);
-    @apply rounded-sm bg-gray-100 py-0.5 pr-4.5 pl-1 text-[0.9em] whitespace-pre-wrap dark:bg-dark-gray-975;
+    @apply rounded-sm bg-gray-100 px-1 py-0.5 text-[0.9em] whitespace-pre-wrap dark:bg-dark-gray-975;
 
     @variant dark {
       --hls-foreground: #93c5fd;
@@ -117,18 +144,17 @@ module-article .docs-content .module-doc {
   }
 
   .module-inline[role="button"] {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%239ca3af'%3E%3Cpath d='M5 6.5A1.5 1.5 0 0 1 6.5 5h6A1.5 1.5 0 0 1 14 6.5v6a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 5 12.5v-6Z'/%3E%3Cpath d='M3.5 2A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11V6.5a3 3 0 0 1 3-3H11A1.5 1.5 0 0 0 9.5 2h-6Z'/%3E%3C/svg%3E");
-    @apply cursor-pointer bg-size-[0.75rem] bg-position-[right_0.1875rem_center] bg-no-repeat hover:bg-gray-200 dark:hover:bg-dark-gray-800;
+    @apply relative cursor-pointer hover:bg-gray-200 dark:hover:bg-dark-gray-800;
 
-    @media (hover: hover) and (pointer: fine) {
-      &:not(:hover, :focus-visible) {
-        background-image: none;
-      }
-    }
-
-    &:is(:hover, :focus-visible) {
+    &:is(:hover, :focus-visible)::after {
+      content: "";
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%233b82f6'%3E%3Cpath d='M5 6.5A1.5 1.5 0 0 1 6.5 5h6A1.5 1.5 0 0 1 14 6.5v6a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 5 12.5v-6Z'/%3E%3Cpath d='M3.5 2A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11V6.5a3 3 0 0 1 3-3H11A1.5 1.5 0 0 0 9.5 2h-6Z'/%3E%3C/svg%3E");
+      @apply pointer-events-none absolute right-0 bottom-0 h-full max-h-[1lh] w-7 max-w-full rounded-sm bg-inherit mask-l-from-60% bg-size-[0.8rem] bg-position-[right_0.25rem_center] bg-no-repeat;
     }
+  }
+
+  .module-type-link {
+    @apply text-blue-700 underline decoration-dotted underline-offset-2 hover:decoration-solid dark:text-blue-300;
   }
 
   .module-namespace {
@@ -152,6 +178,47 @@ module-article .docs-content .module-doc {
 
     code {
       @apply text-emerald-700 dark:text-emerald-300;
+    }
+  }
+
+  .module-type-link[aria-expanded]::after {
+    content: "";
+    margin: 0 0.2rem 0.15rem 0.5rem;
+    @apply inline-block size-[0.4rem] rotate-45 border-0 border-r-[1.5px] border-b-[1.5px] border-solid border-current;
+  }
+
+  .module-type-link[aria-expanded="true"]::after {
+    @apply rotate-225 align-middle;
+  }
+
+  .module-type-preview {
+    @apply my-3 border-l-2 border-blue-300 pl-4 dark:border-blue-700;
+
+    > .module-field {
+      @apply ml-0;
+    }
+    > a {
+      @apply font-mono font-semibold text-blue-700 dark:text-blue-300;
+    }
+  }
+
+  .value-picker {
+    @apply w-full min-w-0;
+
+    > summary {
+      @apply w-fit cursor-pointer font-medium text-blue-700 dark:text-blue-300;
+    }
+    > div {
+      @apply my-2 flex items-center gap-3;
+    }
+    input {
+      @apply min-w-0 flex-1 rounded-md border border-gray-300 bg-transparent px-2 py-1 text-sm dark:border-dark-gray-700;
+    }
+    .value-list {
+      @apply grid max-h-80 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-1 overflow-y-auto overscroll-contain p-1;
+    }
+    button {
+      @apply cursor-pointer rounded-sm px-2 py-1 text-left font-mono wrap-anywhere text-emerald-700 hover:bg-gray-100 dark:text-emerald-300 dark:hover:bg-dark-gray-800;
     }
   }
 
@@ -428,10 +495,6 @@ module-nav {
   .navbar :is(#sidebar-toggle, astro-island),
   .sidebar > :not(sidebar-content) {
     @apply hidden;
-  }
-
-  module-article .docs-content .module-doc .module-inline {
-    padding-right: 0.25rem;
   }
 
   module-article .copy-snippet {
