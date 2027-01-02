@@ -1,17 +1,12 @@
 import { choose } from "./choices";
 import type { ModuleValues } from "./values";
 
-function flattenDefinitions(library: HTMLElement) {
+function findDefinitions(library: HTMLElement) {
   const definitions = new Map<string, HTMLElement>();
   for (const section of library.querySelectorAll<HTMLElement>(
-    ":scope > .module-component",
+    ":scope > .module-entry",
   )) {
-    const details = section.querySelector("details");
-    const title = details?.querySelector<HTMLElement>("summary > [id]");
-    if (!details || !title) continue;
-    definitions.set(title.id, section);
-    details.querySelector("summary")!.remove();
-    details.replaceWith(title, ...details.children);
+    definitions.set(section.firstElementChild!.id, section);
   }
 
   return definitions;
@@ -91,7 +86,7 @@ export class TypeInspector {
     doc: HTMLElement,
     private readonly library: HTMLElement,
   ) {
-    this.definitions = flattenDefinitions(library);
+    this.definitions = findDefinitions(library);
     this.indexRoutes(doc);
     library.hidden = true;
   }
@@ -205,7 +200,9 @@ export class TypeInspector {
     const panel = createPanel(link, section);
     this.panels.set(link, panel);
     if (link instanceof HTMLAnchorElement) link.ariaExpanded = "true";
-    const field = link.closest(".module-field, details, .module-component")!;
+    const field = link.closest(
+      ".module-field, .module-component, .module-entry",
+    )!;
     hideRepeated(section, field);
     field.insertBefore(
       panel,

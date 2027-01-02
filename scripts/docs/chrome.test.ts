@@ -132,11 +132,11 @@ test("names, default and allowed values are copied on click", async () => {
   expect(marked).toEqual([true, true, true, true]);
 });
 
-test("double-clicking a component selects its whole name", async () => {
+test("clicking a component selects its whole name", async () => {
   const { open, view, run } = browser;
   await open("beta/Entities");
-  const name = await mark("summary .module-label");
-  await view.click(name, { clickCount: 2 });
+  const name = await mark(".module-entry .module-label");
+  await view.click(name);
   const [selected, label] = await run(() => [
     getSelection()!.toString(),
     document.querySelector("[data-test]")!.textContent,

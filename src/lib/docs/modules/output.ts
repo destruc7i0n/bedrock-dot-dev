@@ -30,7 +30,6 @@ interface Block {
   links?: string[];
   scope?: Element;
   level?: number;
-  disclosure?: boolean;
   rows?: { ids: string[]; cells: Cell[] }[];
 }
 interface Cell {
@@ -57,7 +56,7 @@ const isLink = (node: Element) =>
 const inlineTags = new Set(["a", "code", "strong", "em"]);
 const groupTags = new Set([
   ...["div", "section", "ul", "ol", "li", "p", "span"],
-  ...["details", "summary", "module-values"],
+  "module-values",
 ]);
 
 function visibleText(node: Node): string {
@@ -81,23 +80,6 @@ function outerScope(node: Element | undefined) {
   let parent = node?.parent as Element | null | undefined;
   while (parent && !isScope(parent)) parent = parent.parent as Element | null;
   return parent ?? undefined;
-}
-
-function checkDisclosure(node: Element) {
-  const [summary, ...body] = node.children;
-  const valid =
-    node.attribs.class === "module-disclosure" &&
-    node.attribs.open !== undefined &&
-    (node.parent as Element | null)?.name === "section" &&
-    node.parent!.children.length === 1 &&
-    summary?.type === "tag" &&
-    summary.name === "summary" &&
-    summary.children.length === 1 &&
-    summary.children[0].type === "tag" &&
-    (headingLevels.get(summary.children[0].name) ?? 0) >= 2 &&
-    body.length > 0 &&
-    !DomUtils.findOne((e) => e.name === "details", body);
-  if (!valid) throw new ModuleError("invalid disclosure");
 }
 
 function readExample(node: Element) {
@@ -137,10 +119,6 @@ function readBlocks(nodes: Node[], fences: string[]) {
     }
     flush(scope, prefix);
     if (name === "br") return;
-    const parent = node.parent as Element | null;
-    if (name === "details") checkDisclosure(node);
-    if (name === "summary" && parent?.name !== "details")
-      throw new ModuleError("summary outside a disclosure");
     const level = headingLevels.get(name);
     if (level) {
       const block = { text: collapse(visibleText(node)), ids: getIds(node) };
@@ -149,7 +127,6 @@ function readBlocks(nodes: Node[], fences: string[]) {
         ...block,
         scope,
         level,
-        disclosure: parent?.name === "summary",
       });
     } else if (name === "pre" || attribs.class === "module-example") {
       const code = name === "pre" ? fences.shift() : readExample(node);
@@ -439,9 +416,7 @@ export function checkOutput(
     const path = [...parent.path, collapse(node.name ?? "") || "(unnamed)"];
     const ids = node.id === undefined ? [] : [node.id];
     targets.push(...ids);
-    const { scope, disclosure } = heading(path, parent, ids);
-    if (!!disclosure !== (!markdown && !!node.component))
-      reject("wrong disclosure", { path });
+    const { scope } = heading(path, parent, ids);
     if (
       !markdown &&
       (!scope || scope === parent.scope || outerScope(scope) !== parent.scope)

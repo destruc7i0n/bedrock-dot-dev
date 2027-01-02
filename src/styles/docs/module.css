@@ -5,7 +5,7 @@ module-nav {
   @apply block;
 }
 
-:is(.module-disclosure, module-nav details) {
+module-nav details {
   > summary {
     @apply cursor-pointer list-none;
 
@@ -103,7 +103,7 @@ module-doc .docs-content {
     }
   }
 
-  :is(summary, .module-component) > :is(h2, h3, h4, h5, h6)[id] {
+  :is(.module-entry, .module-component) > :is(h2, h3, h4, h5, h6)[id] {
     @apply flex min-w-0 items-center;
     > .hash-link {
       @apply flex-none;
@@ -220,7 +220,7 @@ module-doc .docs-content .module-page {
     --copy-icon: url("heroicons/16/solid/check.svg");
   }
 
-  summary .module-label {
+  .module-entry > * > .module-label {
     @apply select-all;
   }
 
@@ -449,47 +449,22 @@ module-doc .docs-content .module-page {
     }
   }
 
-  .module-disclosure {
+  .module-entry {
     @apply mt-8;
 
-    &[open] > summary::after {
-      @apply rotate-45;
+    > :is(h2, h3, h4, h5, h6) {
+      @apply m-0 min-h-11 py-1 text-gray-900 dark:text-gray-200;
     }
 
-    > summary {
-      @apply relative -ms-(--gutter) flex min-h-11 items-center rounded-sm py-1 ps-(--gutter) pr-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100;
-
-      &::after {
-        @apply absolute start-[calc((var(--gutter)_-_0.625rem)_/_2)] -rotate-45 max-lg:size-1.5;
-      }
-
-      &:hover .hash-link {
-        @apply opacity-100;
-      }
-
-      &:focus-visible {
-        @apply outline-2 -outline-offset-2 outline-blue-500;
-      }
-
-      > :is(h2, h3, h4, h5, h6) {
-        @apply m-0 min-w-0 flex-1 text-gray-900 dark:text-gray-200;
-      }
-
-      > h4 {
-        @apply text-lg md:text-xl;
-      }
+    > h4 {
+      @apply text-lg md:text-xl;
     }
   }
 
   .module-component {
     @apply mt-8;
 
-    > .module-disclosure {
-      @apply mt-0;
-    }
-
-    > :is(h2, h3, h4, h5, h6),
-    > .module-disclosure > summary > :is(h2, h3, h4, h5, h6) {
+    > :is(h2, h3, h4, h5, h6) {
       @apply mt-0 font-mono text-lg font-semibold;
     }
   }
@@ -843,7 +818,7 @@ module-doc .docs-content .module-page {
     }
   }
 
-  .module-disclosure > .module-type {
+  .module-entry:not(.module-type > *) > .module-type {
     @apply mt-0 mb-3 border-x border-b;
   }
 

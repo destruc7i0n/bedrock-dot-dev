@@ -219,7 +219,6 @@ function elementHtml(html: string, tag: string, index = 0) {
 
 const fixture = build();
 const notesHeading = elementHtml(fixture.html, "h2", 1);
-const fieldHeading = elementHtml(fixture.html, "h3");
 const secondExample = fixture.html.slice(
   fixture.html.indexOf("<p>Second</p>"),
   fixture.html.indexOf("<p>Third</p>"),
@@ -289,10 +288,6 @@ const outputs: [string, Output, string, string][] = [
     notesHeading,
     notesHeading.replaceAll("h2", "h3"),
   ],
-  ["a closed disclosure", "html", "<details open", "<details"],
-  ["another kind of disclosure", "html", "module-disclosure", "other"],
-  ["content before the heading", "html", "<summary>", "<summary>Text"],
-  ["content outside the disclosure", "html", "</details>", "</details><p></p>"],
   ["text after the end", "markdown", "| stone | 2 |", "$&\n\nMore."],
 ];
 for (const [name, format, from, to] of outputs)
@@ -331,24 +326,6 @@ for (const format of ["html", "markdown"] as const) {
     });
   }
 }
-
-test("rejects missing or nested disclosures", () => {
-  const { archived, model, ids, html, markdown } = fixture;
-  const missing = html
-    .replaceAll('<details open class="module-disclosure"><summary>', "")
-    .replaceAll("</summary>", "")
-    .replaceAll("</details>", "");
-  const nested = html.replace(
-    fieldHeading,
-    `<details open class="module-disclosure"><summary>${fieldHeading}</summary></details>`,
-  );
-  for (const changed of [missing, nested]) {
-    expect(changed).not.toBe(html);
-    expect(() =>
-      assertCoverage(archived, model, ids, changed, markdown),
-    ).toThrow(ModuleError);
-  }
-});
 
 test("rejects a moved target and a changed introduction or sidebar", () => {
   const { archived, model, ids, html, markdown } = build();

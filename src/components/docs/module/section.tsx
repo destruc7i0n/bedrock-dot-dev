@@ -1,5 +1,7 @@
 import type { FunctionComponent } from "react";
 
+import { clsx } from "clsx";
+
 import type { ModuleColumn, PageNode } from "@lib/docs/modules/model";
 
 import Content from "./content";
@@ -26,20 +28,14 @@ const Section: FunctionComponent<Props> = ({
     </>
   );
   if (!node.name || node.id === undefined) return body;
-  const heading = <Heading node={node} />;
   return (
-    <section className={node.typeLibrary ? "module-type-library" : className}>
-      {node.component ? (
-        <details open className="module-disclosure">
-          <summary>{heading}</summary>
-          {body}
-        </details>
-      ) : (
-        <>
-          {heading}
-          {body}
-        </>
-      )}
+    <section
+      className={clsx(node.typeLibrary ? "module-type-library" : className, {
+        "module-entry": node.component,
+      })}
+    >
+      <Heading node={node} />
+      {body}
     </section>
   );
 };

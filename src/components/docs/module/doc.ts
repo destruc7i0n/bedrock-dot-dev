@@ -6,12 +6,7 @@ import { unquote } from "./values";
 // mouse.
 function preventToggleSelection(event: MouseEvent) {
   const target = event.target as Element;
-  if (
-    event.detail > 1 &&
-    target.closest("summary") &&
-    !target.closest(".module-label")
-  )
-    event.preventDefault();
+  if (event.detail > 1 && target.closest("summary")) event.preventDefault();
 }
 
 function enableDefaults(doc: HTMLElement) {
@@ -82,7 +77,6 @@ document.addEventListener("astro:before-swap", ({ navigationType }) => {
 class ModuleDoc extends HTMLElement {
   private listeners?: AbortController;
   private inspector?: TypeInspector;
-  private closedForPrint: HTMLDetailsElement[] = [];
   private statusTimer?: ReturnType<typeof setTimeout>;
   private following = false;
   private opened = 0;
@@ -112,8 +106,6 @@ class ModuleDoc extends HTMLElement {
     for (const input of ["touchmove", "wheel"])
       window.addEventListener(input, this.unfollow, { signal, passive: true });
     document.addEventListener("click", this.followLink, early);
-    window.addEventListener("beforeprint", this.expandForPrint, { signal });
-    window.addEventListener("afterprint", this.restoreAfterPrint, { signal });
     for (const code of this.querySelectorAll<HTMLElement>(
       ".module-value:not(button *), .module-field > :not(.module-meta) > .module-label",
     )) {
@@ -145,9 +137,8 @@ class ModuleDoc extends HTMLElement {
     const target = document.getElementById(id);
     let opened = false;
     if (target && this.contains(target)) {
-      const inspected = this.inspector?.reveal(target);
+      opened = !!this.inspector?.reveal(target);
       showFields(target, this.select);
-      opened = openAround(target) || !!inspected;
       if (opened) target.scrollIntoView();
     }
     const link = document.querySelector(
@@ -189,19 +180,6 @@ class ModuleDoc extends HTMLElement {
     if (link && this.inspector?.handles(link)) return;
     if (link?.hash && link.href === location.href && this.reveal())
       window.dispatchEvent(new HashChangeEvent("hashchange"));
-  };
-
-  private expandForPrint = () => {
-    const closed = this.querySelectorAll<HTMLDetailsElement>(
-      ".module-disclosure:not([open])",
-    );
-    for (const section of closed) section.open = true;
-    this.closedForPrint.push(...closed);
-  };
-
-  private restoreAfterPrint = () => {
-    for (const section of this.closedForPrint) section.open = false;
-    this.closedForPrint = [];
   };
 
   private select = (choice: Element) => {

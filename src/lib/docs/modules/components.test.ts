@@ -205,8 +205,8 @@ test("a schema-only field makes its owner collapsible without an example", () =>
   };
   const sections = componentSections(page, { ...doc, file: "Entities" }, input);
   const output = parseDocument(renderModuleHtml(render(page, sections)));
-  const [disclosure] = DomUtils.getElementsByTagName("details", output);
-  const shown = DomUtils.textContent(disclosure);
+  const [entry] = DomUtils.getElementsByClassName("module-entry", output);
+  const shown = DomUtils.textContent(entry);
   expect(shown).toStartWith(barter.name!);
   expect(shown).toContain("control_flags");
 });

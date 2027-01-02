@@ -412,8 +412,8 @@ test("lets readers close components, but not groups or single fields", () => {
       ],
     },
   ]);
-  const names = byClass("module-disclosure", page).map((details) =>
-    DomUtils.textContent(details.children[0]),
+  const names = byClass("module-entry", page).map((section) =>
+    DomUtils.textContent(section.children[0]),
   );
   expect(names).toEqual([
     "dial#",
